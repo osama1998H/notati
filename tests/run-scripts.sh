@@ -140,7 +140,7 @@ python3 - "$WORK/sticky-tree.json" <<'PY' || fail "windows not swapped back afte
 import json, sys
 t = json.load(open(sys.argv[1]))
 vis = {w["key"]: w["visible"] for w in t["windows"]}
-assert vis == {"notes": True, "sticky": False}, vis
+assert vis["notes"] and not any(v for k, v in vis.items() if k.startswith("sticky")), vis
 assert "Written on the sticky" in json.dumps(t), "main window didn't reload the note"
 PY
 echo "ok: pin as sticky, edit there, Done returns to the app"
@@ -261,3 +261,32 @@ NOTATI_DIR="$WORK/canvasname" "$BIN" --scene canvas-embed --script tests/scripts
 [ -f "$WORK/canvasname/Work/Shipping flow.canvas.svg" ] && [ ! -e "$WORK/canvasname/Work/Release flow.canvas.svg" ] || fail "canvas not renamed: $(ls "$WORK/canvasname/Work")"
 grep -qx '!\[Shipping flow\](Shipping%20flow.canvas.svg)' "$WORK/canvasname/Work/Release plan.md" || fail "link didn't follow the rename"
 echo "ok: renaming a canvas keeps its embed working"
+
+# 20. Quick sticky notes: ⇧⌘Y opens one ready to type, ⌘N on it opens another beside it, ⌘W
+#     closes one and keeps its note; a quick note closed empty leaves nothing behind.
+cp -R tests/fixtures/notes "$WORK/quick"
+NOTATI_DIR="$WORK/quick" "$BIN" --desktop tests/fixtures/notes/images/screenshot.png --size 1440x900 --scale 1 \
+    --script tests/scripts/quick-stickies.json --snap target/snaps/script-quick.png --window notes --tree "$WORK/quick-tree.json" >/dev/null 2>&1 || fail "quick sticky script crashed"
+[ -f "$WORK/quick/Sticky Notes/First thought.md" ] || fail "first quick note not saved: $(ls "$WORK/quick/Sticky Notes" 2>&1)"
+[ -f "$WORK/quick/Sticky Notes/Second thought.md" ] || fail "second quick note not saved: $(ls "$WORK/quick/Sticky Notes")"
+[ "$(ls "$WORK/quick/Sticky Notes" | wc -l | tr -d ' ')" = 2 ] || fail "an empty quick note was kept: $(ls "$WORK/quick/Sticky Notes")"
+python3 - "$WORK/quick-tree.json" <<'PY' || fail "sticky windows not as expected"
+import json, sys
+t = json.load(open(sys.argv[1]))
+vis = {w["key"]: w["visible"] for w in t["windows"]}
+assert vis["notes"] and vis["sticky"] and not vis["sticky-2"], vis
+PY
+echo "ok: quick sticky notes open side by side and save as notes"
+
+# 21. Closing the notes window keeps Notati in the Dock; clicking the Dock icon brings the notes
+#     window back, not a sticky that was closed earlier.
+cp -R tests/fixtures/notes "$WORK/reopen"
+NOTATI_DIR="$WORK/reopen" "$BIN" --desktop tests/fixtures/notes/images/screenshot.png --size 1440x900 --scale 1 \
+    --script tests/scripts/reopen.json --window notes --tree "$WORK/reopen-tree.json" >/dev/null 2>&1 || fail "reopen script crashed"
+python3 - "$WORK/reopen-tree.json" <<'PY' || fail "the Dock icon didn't bring the notes window back"
+import json, sys
+t = json.load(open(sys.argv[1]))
+vis = {w["key"]: w["visible"] for w in t["windows"]}
+assert vis["notes"] and not any(v for k, v in vis.items() if k.startswith("sticky")), vis
+PY
+echo "ok: closing the window and clicking the Dock icon brings the notes back"

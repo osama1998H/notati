@@ -1,0 +1,12 @@
+[
+  {"t": 0.1, "focus": true},
+  {"t": 0.4, "type": "key", "name": "y", "cmd": true, "shift": true},
+  {"t": 1.0, "type": "type", "text": "First thought"},
+  {"t": 2.0, "type": "key", "name": "n", "cmd": true},
+  {"t": 2.6, "type": "type", "text": "Second thought"},
+  {"t": 3.6, "type": "key", "name": "w", "cmd": true},
+  {"t": 4.2, "type": "click", "key": "toolbar"},
+  {"t": 4.4, "type": "key", "name": "y", "cmd": true, "shift": true},
+  {"t": 5.0, "type": "key", "name": "w", "cmd": true},
+  {"t": 5.8, "type": "mark", "name": "end"}
+]

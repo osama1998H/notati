@@ -19,7 +19,7 @@ Every note is a plain `.md` (or `.txt`) file in a folder you choose, so your not
 - **Canvases.** Think in boxes, arrows, scribbles and words. A canvas opens in a large sheet with a pen, lines, arrows, rectangles, ellipses, diamonds and text; arrows attach to shapes and follow them, any line bends into a curve, and shapes take labels. Put one in a note with ⇧⌘D and it draws right on the page.
 - **Folders.** Real folders on disk, nested as deep as you like, with drag and drop. Notes and canvases live side by side.
 - **Outline.** Long notes get a slim table of contents in the margin; hover it and click to jump.
-- **Sticky notes.** Pin any note so it floats above every app.
+- **Sticky notes.** Pin any note so it floats above every app, or jot a quick one with ⇧⌘Y and open more side by side with +. They save as you type into a Sticky Notes folder, so you can tidy them up later; one left empty just goes away.
 - **Search** across every note, including Arabic, regardless of harakat or alef forms.
 - **Right-to-left** text works everywhere, and each note can be forced to either direction.
 - **Settings** for appearance, reading font, text size and the notes folder.
@@ -59,6 +59,7 @@ Notes live in `~/Documents/Notati` until you pick another folder in Settings.
 | ⌘\ | Write and Read side by side |
 | ⌘F | Search |
 | ⌘⇧P | Pin as a sticky note |
+| ⇧⌘Y | New sticky note (⌘N on a sticky opens another) |
 | ⌘R | Rename the note |
 | ⌘O / ⌘⇧S | Import / export |
 | ⌘, | Settings |

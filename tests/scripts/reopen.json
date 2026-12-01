@@ -1,0 +1,8 @@
+[
+  {"t": 0.1, "focus": true},
+  {"t": 0.4, "type": "key", "name": "p", "cmd": true, "shift": true},
+  {"t": 1.2, "type": "key", "name": "Enter", "cmd": true},
+  {"t": 1.8, "close_request": true},
+  {"t": 2.4, "reopen": true},
+  {"t": 3.0, "type": "mark", "name": "end"}
+]

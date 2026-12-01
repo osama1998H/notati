@@ -422,7 +422,8 @@ fn compact_bar(s: &State, t: &Tokens) -> El {
             .on_press_tx(|s: &mut State, tx| s.toggle_inline_mark(Mark::Color(rt::HIGHLIGHT.into()), tx)))
         .child(button("fmt-bullets", glyph("List", theme::UI.sz(11.5)), "Bulleted list", matches!(edit.active_block(), Line::Bullet(_)))
             .on_press_tx(|s: &mut State, tx| s.toggle_inline_block(Line::Bullet(0), tx)));
-    row().key("format-float").pin(Some(-4.0), Some(-40.0), None, None).child(bar)
+    // Below the line on a sticky: above it, the first line's bar would hide under the title bar.
+    row().key("format-float").pin(Some(-4.0), None, None, Some(-40.0)).child(bar)
 }
 
 /// A block that has no rich form (table, code, task list, diagram, math): its markdown.

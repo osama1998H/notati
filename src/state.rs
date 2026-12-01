@@ -186,8 +186,15 @@ pub struct State {
     /// This window, and the other one (main ⇄ sticky), for showing and hiding each other.
     pub this_win: Option<rune::AppHandle<State>>,
     pub peer_win: Option<rune::AppHandle<State>>,
-    /// The sticky has been placed once; after that it stays wherever it was dragged.
-    pub sticky_placed: bool,
+    /// Main window: the sticky note windows, and which of them are showing.
+    pub stickies: Vec<rune::AppHandle<State>>,
+    pub slots: Vec<crate::stickies::Slot>,
+    /// Main window: it stepped aside for a pinned note (⌘⇧P), and comes back when that closes.
+    pub hidden_for_pin: bool,
+    /// Sticky window: which one it is, and whether its note is a quick note (one it made, which
+    /// goes away if it's left empty).
+    pub sticky_slot: usize,
+    pub quick: bool,
     pub store: Store,
     pub notes: Vec<NoteMeta>,
     /// Indices into `notes` that match the search, in display order.
@@ -295,7 +302,11 @@ impl State {
             sticky: false,
             this_win: None,
             peer_win: None,
-            sticky_placed: false,
+            stickies: Vec::new(),
+            slots: Vec::new(),
+            hidden_for_pin: false,
+            sticky_slot: 0,
+            quick: false,
             store,
             notes: Vec::new(),
             visible: Vec::new(),
@@ -881,7 +892,7 @@ impl State {
         let scheme = self.settings.appearance.scheme();
         tx.set_color_scheme(scheme);
         let settings = self.settings;
-        if let Some(peer) = &self.peer_win {
+        for peer in self.peer_win.iter().chain(&self.stickies) {
             peer.set_color_scheme(scheme);
             peer.update(move |p, _| p.settings = settings);
         }
@@ -904,81 +915,6 @@ impl State {
             self.dirs.insert(path, dir);
         }
         store::save_dirs(&self.dirs);
-    }
-
-    // ----- sticky note -----
-
-    /// Main window, ⌘⇧P: show the open note as a sticky note above everything and step aside.
-    pub fn pin_sticky(&mut self, tx: &mut Tx) {
-        if self.sticky {
-            return;
-        }
-        let Some(path) = self.open.as_ref().map(|o| o.path.clone()) else {
-            self.say(tx, "Open a note to pin it as a sticky.".into());
-            return;
-        };
-        if self.current_kind() == Kind::Canvas {
-            self.say(tx, "Only notes can be pinned as sticky notes.".into());
-            return;
-        }
-        self.finish_inline(tx);
-        self.flush(tx);
-        let (Some(sticky), Some(me)) = (self.peer_win.clone(), self.this_win.clone()) else { return };
-        sticky.update(move |st, tx| st.show_in_sticky(&path, tx));
-        if !self.sticky_placed {
-            // First time: the top-right corner of the main display, clear of the menu bar.
-            sticky.place(rune::DisplayTarget::Primary, rune::OverlayPlacement::Edge {
-                edge: rune::ScreenEdge::Top,
-                margin: 48.0,
-                align: rune::Align::End,
-                inset: 24.0,
-            });
-            self.sticky_placed = true;
-        }
-        sticky.show();
-        sticky.focus();
-        me.hide();
-    }
-
-    /// Sticky window: take over `path`.
-    pub fn show_in_sticky(&mut self, path: &Path, tx: &mut Tx) {
-        self.finish_inline(tx);
-        self.flush(tx);
-        self.load_note(path);
-        self.notes = self.open.iter()
-            .map(|o| store::describe(o.path.clone(), &self.editor.text, store::modified(&o.path).unwrap_or(SystemTime::now()), o.kind))
-            .collect();
-        self.mode = Mode::Read;
-        tx.scroll_to_y("reader", 0.0);
-    }
-
-    /// Sticky window, Done (⌘↩): save, bring the main window back on this note, and hide.
-    pub fn unpin(&mut self, tx: &mut Tx) {
-        if !self.sticky {
-            return;
-        }
-        self.finish_inline(tx);
-        self.flush(tx);
-        let path = self.open.as_ref().map(|o| o.path.clone());
-        if let Some(main) = self.peer_win.clone() {
-            main.update(move |m, tx| m.back_from_sticky(path, tx));
-            main.show();
-            main.focus();
-        }
-        if let Some(me) = self.this_win.clone() {
-            me.hide();
-        }
-    }
-
-    /// Main window: the sticky closed; show its note as it now is on disk.
-    pub fn back_from_sticky(&mut self, path: Option<PathBuf>, tx: &mut Tx) {
-        self.finish_inline(tx);
-        self.rescan();
-        if let Some(p) = path.filter(|p| p.exists()) {
-            self.load_note(&p);
-            tx.scroll_into_view(list_key(&p));
-        }
-        tx.set_document_edited(false);
     }
 
     // ----- renaming -----

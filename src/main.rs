@@ -13,6 +13,7 @@ mod rich;
 mod save;
 mod settings;
 mod state;
+mod stickies;
 mod store;
 mod theme;
 mod view;
@@ -57,6 +58,8 @@ fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
         s.sidebar = !s.sidebar;
     } else if ev.is_command('p') && shift {
         s.pin_sticky(tx);
+    } else if ev.is_command('y') && shift {
+        s.new_sticky(tx);
     } else if ev.is_command(',') {
         s.settings_open = !s.settings_open;
     } else if ev.is_command('r') {
@@ -152,6 +155,7 @@ fn menus() -> Vec<MenuItem<State>> {
         .menu("View"),
         MenuItem::separator().menu("View"),
         menu("Pin as Sticky Note", "cmd+shift+p", "View", note_action!(|s, tx| s.pin_sticky(tx))),
+        menu("New Sticky Note", "cmd+shift+y", "View", note_action!(|s, tx| s.new_sticky(tx))),
         menu("Find Note", "cmd+f", "View", note_action!(|s, tx| s.focus_search(tx))),
     ]
 }
@@ -268,13 +272,16 @@ fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
     s.tick(now, tx) || math || synced || images || caret || toc
 }
 
-/// The sticky note's keys: ⌘↩, ⌘S or ⌘W save and go back to the main window.
+/// A sticky note's keys: ⌘↩, ⌘S or ⌘W save and close it; ⌘N or ⇧⌘Y open another beside it.
 fn sticky_keys(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    let done = (ev.key == Key::Enter && ev.mods.cmd) || ev.is_command('s') || ev.is_command('w');
-    if done {
+    if (ev.key == Key::Enter && ev.mods.cmd) || ev.is_command('s') || ev.is_command('w') {
         s.unpin(tx);
+    } else if (ev.is_command('n') && !ev.mods.shift) || (ev.is_command('y') && ev.mods.shift) {
+        s.new_sticky(tx);
+    } else {
+        return false;
     }
-    done
+    true
 }
 
 const STICKY_SCENES: &[Scene] = &[("sticky", |s| {
@@ -299,7 +306,10 @@ fn main() {
         // title, so macOS draws no file name or file icon there.
         let state = init();
         let scheme = state.settings.appearance.scheme();
+        // Closing the window hides it (the app stays in the Dock, stickies stay up); clicking the
+        // Dock icon brings it back. ⌘Q quits.
         let main = App::new(spec)
+            .keep_running()
             .color_scheme(scheme)
             .macos_window(MacWindowOptions::default().show_title(false))
             .titlebar(Titlebar::new(view::TOP_BAND))
@@ -313,51 +323,73 @@ fn main() {
             });
         let main = menus().into_iter().fold(main, App::menu_item);
 
-        // The sticky note: a small window above every app, on every desktop, hidden until pinned.
-        let sticky_spec = AppSpec::<State> {
-            min_size: Some((220.0, 160.0)),
-            scenes: STICKY_SCENES,
-            setup: Some(setup),
-            poll: Some(poll),
-            on_key: Some(sticky_keys),
-            ..AppSpec::new("Sticky note", (340.0, 400.0), || State::sticky_window(Store::resolve_dir()), view::sticky_view)
+        // Sticky notes: small windows above every app, on every desktop, hidden until used.
+        let floating = || {
+            WindowOptions {
+                visible: false,
+                borderless: true,
+                transparent: true,
+                resizable: true,
+                always_on_top: true,
+                min_size: Some((220.0, 160.0)),
+                ..Default::default()
+            }
+            .macos(
+                MacWindowOptions::default()
+                    // Floating level, on every Space, and over full-screen apps.
+                    .level(3)
+                    .collection_behavior((1 << 0) | (1 << 8))
+                    .corner_radius(12.0)
+                    .shadow(true),
+            )
         };
-        let sticky = App::new(sticky_spec).color_scheme(scheme).on_quit_request(on_quit_request);
+        let stickies: Vec<App<State>> = (0..stickies::COUNT)
+            .map(|_| {
+                let spec = AppSpec::<State> {
+                    min_size: Some((220.0, 160.0)),
+                    scenes: STICKY_SCENES,
+                    setup: Some(setup),
+                    poll: Some(poll),
+                    on_key: Some(sticky_keys),
+                    ..AppSpec::new("Sticky note", (340.0, 400.0), || State::sticky_window(Store::resolve_dir()), view::sticky_view)
+                };
+                // Closing a sticky any way (Window → Close too) is the same as Done.
+                App::new(spec).color_scheme(scheme).on_quit_request(on_quit_request).on_close_request(|s, tx| {
+                    s.unpin(tx);
+                    CloseResponse::Close
+                })
+            })
+            .collect();
 
-        let (main_h, sticky_h) = (main.handle(), sticky.handle());
-        let (mh, sh) = (main_h.clone(), sticky_h.clone());
-        let main = main.init(move || {
-            let mut s = state;
-            (s.this_win, s.peer_win) = (Some(mh), Some(sh));
-            s
-        });
-        let sticky = sticky.init(move || {
-            let mut s = State::sticky_window(Store::resolve_dir());
-            (s.this_win, s.peer_win) = (Some(sticky_h), Some(main_h));
-            s
-        });
+        let main_h = main.handle();
+        let sticky_hs: Vec<_> = stickies.iter().map(App::handle).collect();
+        let (mh, shs) = (main_h.clone(), sticky_hs.clone());
+        // Clicking the Dock icon brings the notes window back, whatever stickies are up.
+        let main = main
+            .on_reopen(|s, _, _| {
+                s.show_main();
+                true
+            })
+            .init(move || {
+                let mut s = state;
+                s.this_win = Some(mh);
+                s.slots = vec![Default::default(); shs.len()];
+                s.stickies = shs;
+                s
+            });
 
-        let floating = WindowOptions {
-            visible: false,
-            borderless: true,
-            transparent: true,
-            resizable: true,
-            always_on_top: true,
-            min_size: Some((220.0, 160.0)),
-            ..Default::default()
+        let mut windows: Vec<rune::AnyWindowSpec> = vec![WindowSpec::from_app("notes", main).into()];
+        for (i, sticky) in stickies.into_iter().enumerate() {
+            let (me, main_h) = (sticky_hs[i].clone(), main_h.clone());
+            let sticky = sticky.init(move || {
+                let mut s = State::sticky_window(Store::resolve_dir());
+                (s.this_win, s.peer_win, s.sticky_slot) = (Some(me), Some(main_h), i);
+                s
+            });
+            // The first keeps its old key, so headless scripts can still pick it.
+            let key = if i == 0 { "sticky".to_string() } else { format!("sticky-{}", i + 1) };
+            windows.push(WindowSpec::from_app(key, sticky).configured_options(floating()).into());
         }
-        .macos(
-            MacWindowOptions::default()
-                // Floating level, on every Space, and over full-screen apps.
-                .level(3)
-                .collection_behavior((1 << 0) | (1 << 8))
-                .corner_radius(12.0)
-                .shadow(true),
-        );
-        let windows: Vec<rune::AnyWindowSpec> = vec![
-            WindowSpec::from_app("notes", main).into(),
-            WindowSpec::from_app("sticky", sticky).configured_options(floating).into(),
-        ];
         windows
     });
 }

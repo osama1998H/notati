@@ -17,6 +17,7 @@ Every note is a plain `.md` (or `.txt`) file in a folder you choose, so your not
 - **A real reading view.** Tables, task lists, syntax-highlighted code, math and Mermaid diagrams and charts, drawn on the GPU.
 - **Edit where you read.** Double-click a paragraph to edit it in place, with bold, italic, underline, strikethrough and highlight. Or write plain markdown, or both side by side.
 - **Canvases.** Think in boxes, arrows, scribbles and words. A canvas opens in a large sheet with a pen, lines, arrows, rectangles, ellipses, diamonds and text; arrows attach to shapes and follow them, any line bends into a curve, and shapes take labels. Put one in a note with ⇧⌘D and it draws right on the page.
+- **Tabs, when you want them.** A click opens a note as always; a double-click opens it in a tab, with the note you were on as the first. A click then shows notes in a preview tab, which a double-click or an edit keeps. Drag tabs to reorder them; they come back on the next launch.
 - **Folders.** Real folders on disk, nested as deep as you like, with drag and drop. Notes and canvases live side by side.
 - **Outline.** Long notes get a slim table of contents in the margin; hover it and click to jump.
 - **Sticky notes.** Pin any note so it floats above every app, or jot a quick one with ⇧⌘Y and open more side by side with +. They save as you type into a Sticky Notes folder, so you can tidy them up later; one left empty just goes away.
@@ -55,6 +56,8 @@ Notes live in `~/Documents/Notati` until you pick another folder in Settings.
 | ⌘N / ⌘⇧N | New note / new folder |
 | ⌥⌘N | New canvas |
 | ⇧⌘D | Insert a canvas in the note |
+| ⌘T / ⌘W | New tab / close tab |
+| ⌃⇥ / ⌘1…⌘9 | Next tab / a tab by number |
 | ⌘E | Switch between Write and Read |
 | ⌘\ | Write and Read side by side |
 | ⌘F | Search |

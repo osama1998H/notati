@@ -1,0 +1,11 @@
+[
+  {"t": 0.3, "type": "double-click", "key": "note:DIR/Groceries.md"},
+  {"t": 0.9, "type": "double-click", "key": "note:DIR/Work/Release flow.canvas.svg"},
+  {"t": 1.5, "type": "click", "key": "note:DIR/Trip to Lisbon.md"},
+  {"t": 2.0, "type": "key", "name": "w", "cmd": true},
+  {"t": 2.4, "type": "key", "name": "1", "cmd": true},
+  {"t": 2.8, "type": "key", "name": "t", "cmd": true},
+  {"t": 3.2, "type": "type", "text": "Tabbed idea"},
+  {"t": 4.2, "type": "drag", "key": "tab-3", "dx": -440, "dy": 0, "dur": 0.4},
+  {"t": 5.2, "type": "mark", "name": "end"}
+]

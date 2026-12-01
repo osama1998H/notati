@@ -266,6 +266,15 @@ pub struct State {
     /// The toolbar title is being renamed.
     pub renaming: bool,
     pub title_edit: TextEdit,
+    /// Tabs over the page (none until a double-click asks for them); see [`crate::tabs`].
+    pub tabs: Vec<crate::tabs::Tab>,
+    /// Without tabs: the note open before the last click, which becomes the first tab if the
+    /// click turns out to be a double-click.
+    pub before_tabs: Option<(PathBuf, f64)>,
+    /// ⌘T with nothing open: the note about to be made starts the tabs.
+    pub tabs_pending: bool,
+    /// A tab being dragged along the strip, and how far.
+    pub tab_drag: Option<(usize, f32)>,
     /// The canvas open in the editor sheet, if any.
     pub canvas: Option<Box<crate::canvases::Session>>,
     /// Drawings the open page shows (its embedded canvases, or the open canvas).
@@ -282,8 +291,10 @@ impl State {
             s.notice = Some(Notice { text: format!("Couldn't create {}: {e}", s.store.dir.display()), until: 8.0 });
         }
         s.rescan();
-        // Open the most recently edited note, wherever it is.
-        if let Some(newest) = s.notes.first().map(|n| n.path.clone()) {
+        // The tabs from last time, on the one that was open; else the most recently edited note.
+        if let Some(open) = s.restore_tabs() {
+            s.load_note(&open);
+        } else if let Some(newest) = s.notes.first().map(|n| n.path.clone()) {
             s.load_note(&newest);
         }
         s
@@ -352,6 +363,10 @@ impl State {
             linked_from_preview: false,
             renaming: false,
             title_edit: TextEdit::new(""),
+            tabs: Vec::new(),
+            before_tabs: None,
+            tabs_pending: false,
+            tab_drag: None,
             canvas: None,
             drawings: Default::default(),
             page_w: 0.0,
@@ -391,6 +406,7 @@ impl State {
         if self.save.is_dirty() {
             self.refresh_current_meta(None);
         }
+        self.prune_tabs();
         self.refilter();
     }
 
@@ -421,12 +437,16 @@ impl State {
         }
         self.finish_inline(tx);
         self.flush(tx);
+        self.leave_tab();
+        let before = self.open.as_ref().map(|o| o.path.clone());
         self.load_note(path);
         if self.mode == Mode::Edit {
             self.mode = Mode::Read;
         }
+        let y = self.note_opened(path, before, tx.clock());
+        self.tab_switched();
         tx.set_document_edited(false);
-        tx.scroll_to_y("reader", 0.0);
+        tx.scroll_to_y("reader", y);
     }
 
     pub(crate) fn load_note(&mut self, path: &Path) {
@@ -722,6 +742,10 @@ impl State {
         if self.open.is_none() || self.current_kind() == Kind::Canvas {
             return;
         }
+        // Editing a preview tab keeps it.
+        if let Some(p) = self.active_tab().filter(|&i| self.tabs[i].preview).map(|i| self.tabs[i].path.clone()) {
+            self.keep_tab(&p);
+        }
         // A canvas link typed or pasted: load its drawing.
         self.refresh_drawings(false);
         if let Some(Effect::WakeAt(due)) = self.save.step(Event::Edited { now: tx.clock() }) {
@@ -793,6 +817,7 @@ impl State {
         if let Some(n) = self.notes.iter_mut().find(|n| n.path == old) {
             n.path = dest.clone();
         }
+        self.tab_moved(&old, &dest);
         let open = self.open.as_mut()?;
         open.path = dest.clone();
         open.disk_mtime = store::modified(&dest);
@@ -959,6 +984,7 @@ impl State {
                 let dest = store::unique_path(&dir, &name, &ext);
                 match std::fs::rename(&open.path, &dest) {
                     Ok(()) => {
+                        self.tab_moved(&open.path, &dest);
                         self.rescan();
                         self.load_note(&dest);
                     }
@@ -979,7 +1005,10 @@ impl State {
                 self.search.clear();
                 self.reveal_folder(&folder);
                 self.rescan();
+                let from = self.open.as_ref().map(|o| o.path.clone());
+                self.leave_tab();
                 self.load_note(&path);
+                self.made_in_tab(&path, from);
                 if self.settings.new_note == crate::settings::NewNoteView::Read && self.mode != Mode::Split {
                     // On the page: an empty paragraph, ready to type. Its first line names it.
                     self.mode = Mode::Read;
@@ -1111,15 +1140,26 @@ impl State {
         self.flush(tx);
         let Some(open) = self.open.clone() else { return };
         let pos = self.visible.iter().position(|&i| self.notes[i].path == open.path);
+        let tab = self.active_tab();
         match self.store.trash(&open.path) {
             Ok(_) => {
                 self.open = None;
                 self.editor = TextEdit::new("");
-                self.rescan();
-                let next = pos.and_then(|p| self.visible.get(p.min(self.visible.len().saturating_sub(1))).copied());
-                if let Some(i) = next {
-                    let path = self.notes[i].path.clone();
-                    self.load_note(&path);
+                if let Some(i) = tab {
+                    // With tabs, its tab closes and the one beside it opens.
+                    self.tabs.remove(i);
+                    self.rescan();
+                    if let Some(p) = self.tabs.get(i).or_else(|| self.tabs.last()).map(|t| t.path.clone()) {
+                        self.load_note(&p);
+                    }
+                    self.tab_switched();
+                } else {
+                    self.rescan();
+                    let next = pos.and_then(|p| self.visible.get(p.min(self.visible.len().saturating_sub(1))).copied());
+                    if let Some(i) = next {
+                        let path = self.notes[i].path.clone();
+                        self.load_note(&path);
+                    }
                 }
                 self.mode = Mode::Read;
                 self.say(tx, format!("Moved “{}” to the .trash folder", file_name(&open.path)));
@@ -1137,6 +1177,7 @@ impl State {
         self.flush(tx);
         match self.store.convert_to_markdown(&open.path) {
             Ok(dest) => {
+                self.tab_moved(&open.path, &dest);
                 self.rescan();
                 self.load_note(&dest);
                 self.say(tx, "Converted to markdown".to_string());

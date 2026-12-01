@@ -290,3 +290,29 @@ vis = {w["key"]: w["visible"] for w in t["windows"]}
 assert vis["notes"] and not any(v for k, v in vis.items() if k.startswith("sticky")), vis
 PY
 echo "ok: closing the window and clicking the Dock icon brings the notes back"
+
+# 22. Tabs: a double-click opens a note in a tab (the open note becomes the first), a click shows
+#     one in a preview tab, ⌘W closes it, ⌘1 picks the first, ⌘T writes a new note in a tab
+#     beside it, and dragging a tab moves it.
+cp -R tests/fixtures/notes "$WORK/tabs"
+sed "s#DIR#$WORK/tabs#g" tests/scripts/tabs.json > "$WORK/tabs.json"
+NOTATI_DIR="$WORK/tabs" "$BIN" --scene read --script "$WORK/tabs.json" --tree "$WORK/tabs-tree.json" --size 1180x780 >/dev/null 2>&1 || fail "tabs script crashed"
+python3 - "$WORK/tabs-tree.json" <<'PY' || fail "tabs not as expected"
+import json, sys
+t = json.load(open(sys.argv[1]))
+tabs = {}
+def walk(n):
+    if isinstance(n, dict):
+        k = n.get("key") or ""
+        if k.startswith("tab-") and k[4:].isdigit() and n.get("label"):
+            tabs[int(k[4:])] = n["label"]
+        for v in n.values():
+            if isinstance(v, (dict, list)): walk(v)
+    elif isinstance(n, list):
+        for v in n: walk(v)
+walk(t)
+order = [tabs[i] for i in sorted(tabs)]
+assert order == ["Field notes on rendering", "Release flow", "Tabbed idea", "Groceries"], order
+PY
+[ -f "$WORK/tabs/Tabbed idea.md" ] || fail "the new tab's note wasn't saved"
+echo "ok: tabs open, preview, close, switch, make new notes and reorder"

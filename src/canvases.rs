@@ -145,7 +145,10 @@ impl State {
                 self.search.clear();
                 self.reveal_folder(&folder);
                 self.rescan();
+                let from = self.open.as_ref().map(|o| o.path.clone());
+                self.leave_tab();
                 self.load_note(&path);
+                self.made_in_tab(&path, from);
                 tx.scroll_into_view(list_key(&path));
                 self.open_canvas(&path, None, tx);
             }
@@ -305,6 +308,7 @@ impl State {
         let dir = path.parent().unwrap_or(&self.store.dir).to_path_buf();
         let dest = store::unique_path(&dir, name, file::EXT);
         std::fs::rename(path, &dest)?;
+        self.tab_moved(path, &dest);
         let Some(note) = note else { return Ok(dest) };
         let note_dir = note.parent().unwrap_or(&self.store.dir).to_path_buf();
         let (old_t, new_t) = (link_target(&relative(&note_dir, path)), link_target(&relative(&note_dir, &dest)));

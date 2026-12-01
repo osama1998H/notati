@@ -107,7 +107,7 @@ fn folder_glyph(c: rune::Color, plus: bool) -> El {
 }
 
 /// A canvas in the list: a box and a circle, small, beside its name.
-fn canvas_glyph(c: rune::Color) -> El {
+pub(super) fn canvas_glyph(c: rune::Color) -> El {
     rune::canvas(
         rune::Shape::new()
             .stroke_with(vec![[1.0, 2.0], [8.0, 2.0], [8.0, 7.5], [1.0, 7.5]], true, 1.2, rune::LineCap::Round, c)
@@ -169,7 +169,7 @@ fn folder_row(s: &State, rel: &Path, depth: usize, notes: usize, open: bool, t: 
 fn note_row(s: &State, n: &NoteMeta, depth: usize, top: f32, t: &Tokens) -> El {
     let selected = s.open.as_ref().is_some_and(|o| o.path == n.path);
     let dragging = s.drag_note.as_ref() == Some(&n.path);
-    let (open, drag, menu) = (n.path.clone(), n.path.clone(), n.path.clone());
+    let (open, drag, menu, double) = (n.path.clone(), n.path.clone(), n.path.clone(), n.path.clone());
     // Searching flattens the tree: say which folder each result is in.
     let folder = s.store.folder_of(&n.path);
     let place = if !s.search.text.trim().is_empty() && !folder.as_os_str().is_empty() {
@@ -192,6 +192,8 @@ fn note_row(s: &State, n: &NoteMeta, depth: usize, top: f32, t: &Tokens) -> El {
                 .child(text(relative_time(n.modified)).font(theme::UI_SMALL.sz(11.0)).color(t.graphite)),
         )
         .on_press_tx(move |s: &mut State, tx| s.open_note(&open, tx))
+        // A double-click opens it in a tab (the first one starts the tabs).
+        .on_double_press_tx(move |s: &mut State, tx| s.open_in_tab(&double, tx))
         // Drag a note onto a folder (or the footer) to move it there.
         .on_drag(move |s: &mut State, d, tx| match d.phase {
             Phase::Down => {

@@ -15,6 +15,7 @@ mod settings;
 mod state;
 mod stickies;
 mod store;
+mod tabs;
 mod theme;
 mod view;
 
@@ -36,7 +37,21 @@ fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
         return s.canvas_key(ev, tx);
     }
     let shift = ev.mods.shift;
-    if ev.is_command('n') && ev.mods.alt {
+    let digit = match &ev.key {
+        Key::Command(c) => c.to_digit(10).filter(|d| (1..=9).contains(d)),
+        _ => None,
+    };
+    if ev.key == Key::Tab && ev.mods.ctrl {
+        s.step_tab(if shift { -1 } else { 1 }, tx);
+    } else if let Some(d) = digit.filter(|_| s.tabbed()) {
+        // ⌘1…⌘8 pick that tab, ⌘9 the last.
+        let i = if d == 9 { s.tabs.len() - 1 } else { d as usize - 1 };
+        s.select_tab(i, tx);
+    } else if ev.is_command('t') {
+        s.new_tab(tx);
+    } else if ev.is_command('w') {
+        s.close_tab_or_window(tx);
+    } else if ev.is_command('n') && ev.mods.alt {
         s.new_canvas(tx);
     } else if ev.is_command('d') && shift {
         s.insert_canvas(tx);
@@ -103,7 +118,8 @@ fn menu(title: &str, shortcut: &str, menu: &str, f: fn(&mut State, &mut Tx)) -> 
     }
     let item = item.key_equivalent(shortcut.parse().unwrap_or_else(|_| panic!("bad shortcut {shortcut:?}")));
     // ââ« deletes to the line start in a text field: let the field have it first.
-    if shortcut == "cmd+backspace" { item.keys_first() } else { item }
+    // ⌘W goes to the window first too, so a sticky note closes itself, not a tab behind it.
+    if shortcut == "cmd+backspace" || shortcut == "cmd+w" { item.keys_first() } else { item }
 }
 
 /// A menu action that waits while the canvas sheet is up (it would act on the note beneath).
@@ -124,11 +140,13 @@ fn menus() -> Vec<MenuItem<State>> {
         MenuItem::new("Settings…", |s: &mut State, _| s.settings_open = !s.settings_open)
             .key_equivalent("cmd+,".parse().expect("valid shortcut")),
         menu("New Note", "cmd+n", "File", note_action!(|s, tx| s.new_note(tx))),
+        menu("New Tab", "cmd+t", "File", note_action!(|s, tx| s.new_tab(tx))),
         menu("New Folder", "cmd+shift+n", "File", note_action!(|s, tx| s.new_folder(tx))),
         menu("New Canvas", "cmd+alt+n", "File", note_action!(|s, tx| s.new_canvas(tx))),
         menu("Insert Canvas in Note", "cmd+shift+d", "File", note_action!(|s, tx| s.insert_canvas(tx))),
         menu("Importâ¦", "cmd+o", "File", note_action!(|s, tx| s.ask_import(tx))),
         MenuItem::separator().menu("File"),
+        menu("Close Tab", "cmd+w", "File", |s, tx| s.close_tab_or_window(tx)),
         menu("Save", "cmd+s", "File", |s, tx| {
             s.flush(tx);
             s.flush_canvas(tx);
@@ -143,6 +161,8 @@ fn menus() -> Vec<MenuItem<State>> {
         menu("Move to Trash", "cmd+backspace", "File", note_action!(|s, _tx| s.confirm_trash = s.open.is_some())),
         menu("Write / Read", "cmd+e", "View", note_action!(|s, tx| s.toggle_edit(tx))),
         menu("Side by Side", "cmd+\\", "View", note_action!(|s, tx| s.toggle_split(tx))),
+        menu("Show Next Tab", "ctrl+tab", "View", note_action!(|s, tx| s.step_tab(1, tx))),
+        menu("Show Previous Tab", "ctrl+shift+tab", "View", note_action!(|s, tx| s.step_tab(-1, tx))),
         menu("Show Notes List", "cmd+0", "View", |s, _| {
             // On the canvas sheet, ⌘0 shows the whole drawing.
             if s.canvas_open() { s.canvas_fit() } else { s.sidebar = !s.sidebar }

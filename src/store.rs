@@ -600,6 +600,27 @@ pub fn save_dirs(dirs: &std::collections::HashMap<PathBuf, crate::state::TextDir
     }
 }
 
+/// The tabs from the last run, and the one that was open: the open one first (or an empty
+/// line), then one path per line.
+pub fn load_tabs() -> (Vec<PathBuf>, Option<PathBuf>) {
+    let Some(text) = config_path().and_then(|p| fs::read_to_string(p.with_file_name("tabs")).ok()) else { return (Vec::new(), None) };
+    let mut lines = text.lines();
+    let open = lines.next().filter(|l| !l.is_empty()).map(PathBuf::from);
+    (lines.filter(|l| !l.is_empty()).map(PathBuf::from).collect(), open)
+}
+
+pub fn save_tabs(tabs: &[PathBuf], open: Option<&Path>) {
+    if let Some(path) = config_path().map(|p| p.with_file_name("tabs")) {
+        let _ = path.parent().map(fs::create_dir_all);
+        let mut text = open.map(|o| o.display().to_string()).unwrap_or_default();
+        for t in tabs {
+            text.push('\n');
+            text.push_str(&t.display().to_string());
+        }
+        let _ = write_atomic(&path, text.as_bytes());
+    }
+}
+
 /// The settings from the last run (defaults when there are none, or in tests).
 pub fn load_settings() -> crate::settings::Settings {
     config_path()

@@ -165,6 +165,8 @@ impl State {
             self.folder_focus = Some(f);
         }
         self.collapsed = self.collapsed.iter().map(|c| remap(c).unwrap_or_else(|| c.clone())).collect();
+        let (from, to) = (self.store.dir.join(old), self.store.dir.join(new));
+        self.retarget_tabs(|p| p.strip_prefix(&from).ok().map(|rest| to.join(rest)));
         store::save_collapsed(&self.collapsed);
         self.rescan();
     }
@@ -190,6 +192,10 @@ impl State {
                 }
                 self.rescan();
                 if self.open.is_none()
+                    && let Some(p) = self.tabs.first().map(|t| t.path.clone())
+                {
+                    self.load_note(&p);
+                } else if self.open.is_none()
                     && let Some(&i) = self.visible.first()
                 {
                     let path = self.notes[i].path.clone();
@@ -213,6 +219,7 @@ impl State {
         }
         match self.store.move_note(note, to) {
             Ok(dest) => {
+                self.tab_moved(note, &dest);
                 if is_open && let Some(open) = self.open.as_mut() {
                     open.path = dest.clone();
                     open.disk_mtime = store::modified(&dest);

@@ -9,6 +9,7 @@ mod reader;
 mod settings;
 mod sidebar;
 mod sticky;
+mod tabs;
 mod toolbar;
 
 pub use sidebar::TOP_BAND;
@@ -27,9 +28,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let split_w = cx.layout_size("split").map(|[w, _]| w);
 
     let content = if s.open.is_none() { empty(s, &t) } else { note(s, cx, &t, k, split_w) };
-    let main = col().key("main").grow(1.0).min_w(0.0).h_full().fill(t.sheet)
-        .child(toolbar::toolbar(s, &t))
-        .child(content);
+    let mut main = col().key("main").grow(1.0).min_w(0.0).h_full().fill(t.sheet)
+        .child(toolbar::toolbar(s, &t));
+    if s.tabbed() {
+        main = main.child(tabs::bar(s, cx, &t));
+    }
+    let main = main.child(content);
 
     let mut body = row().key("body").w_full().grow(1.0);
     if s.sidebar {

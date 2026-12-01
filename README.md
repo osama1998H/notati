@@ -16,7 +16,8 @@ Every note is a plain `.md` (or `.txt`) file in a folder you choose, so your not
 
 - **A real reading view.** Tables, task lists, syntax-highlighted code, math and Mermaid diagrams and charts, drawn on the GPU.
 - **Edit where you read.** Double-click a paragraph to edit it in place, with bold, italic, underline, strikethrough and highlight. Or write plain markdown, or both side by side.
-- **Folders.** Real folders on disk, nested as deep as you like, with drag and drop.
+- **Canvases.** Think in boxes, arrows, scribbles and words. A canvas opens in a large sheet with a pen, lines, arrows, rectangles, ellipses, diamonds and text; arrows attach to shapes and follow them, any line bends into a curve, and shapes take labels. Put one in a note with ⇧⌘D and it draws right on the page.
+- **Folders.** Real folders on disk, nested as deep as you like, with drag and drop. Notes and canvases live side by side.
 - **Outline.** Long notes get a slim table of contents in the margin; hover it and click to jump.
 - **Sticky notes.** Pin any note so it floats above every app.
 - **Search** across every note, including Arabic, regardless of harakat or alef forms.
@@ -31,6 +32,7 @@ Every note is a plain `.md` (or `.txt`) file in a folder you choose, so your not
 | ![Side by side](docs/screenshots/split.png) | ![Outline](docs/screenshots/outline.png) |
 | ![Sticky note](docs/screenshots/sticky.png) | ![Settings](docs/screenshots/settings.png) |
 | ![Diagrams and charts](docs/screenshots/diagrams.png) | ![Arabic](docs/screenshots/arabic.png) |
+| ![Drawing on a canvas](docs/screenshots/canvas-editor.png) | ![A canvas in a note](docs/screenshots/canvas-embed.png) |
 
 ## Install
 
@@ -51,6 +53,8 @@ Notes live in `~/Documents/Notati` until you pick another folder in Settings.
 | Keys | Action |
 |---|---|
 | ⌘N / ⌘⇧N | New note / new folder |
+| ⌥⌘N | New canvas |
+| ⇧⌘D | Insert a canvas in the note |
 | ⌘E | Switch between Write and Read |
 | ⌘\ | Write and Read side by side |
 | ⌘F | Search |
@@ -58,6 +62,27 @@ Notes live in `~/Documents/Notati` until you pick another folder in Settings.
 | ⌘R | Rename the note |
 | ⌘O / ⌘⇧S | Import / export |
 | ⌘, | Settings |
+
+## Canvases
+
+A canvas is a file of its own beside your notes, `Name.canvas.svg`. It is a real SVG picture, so Finder, a browser, GitHub or any other markdown app shows it, light or dark; the drawing itself is kept inside the file as plain text that Notati reads back. A note shows a canvas when an image line on its own points at one:
+
+```markdown
+![Release flow](Release%20flow.canvas.svg)
+```
+
+Make one from the + button in the list (or ⌥⌘N), or with ⇧⌘D in a note, which makes it beside the note and puts it in. Double-click a canvas in a note, or press Edit Canvas, to draw. It saves as you go; Done or Esc closes it.
+
+| Keys on a canvas | Action |
+|---|---|
+| V P L A | Select, pen, line, arrow |
+| R O D T | Rectangle, ellipse, diamond, text |
+| Double-click / Return | Write in a shape, or start text on the board |
+| ⌫ / ⌘D / ⌘A | Delete / duplicate / select all |
+| Arrows (⇧ for 10) | Nudge |
+| ⌘Z / ⇧⌘Z | Undo / redo |
+| Scroll / pinch, ⌘ scroll | Move around / zoom |
+| ⌘0 | Show everything |
 
 ## Development
 

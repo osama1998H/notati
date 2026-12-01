@@ -1,0 +1,10 @@
+[
+  {"t": 0.3, "menu": "Insert Canvas in Note"},
+  {"t": 0.9, "type": "key", "name": "d"},
+  {"t": 1.1, "type": "click", "x": 600, "y": 400},
+  {"t": 1.6, "type": "key", "name": "Enter"},
+  {"t": 1.8, "type": "type", "text": "Decide"},
+  {"t": 2.4, "type": "key", "name": "Escape"},
+  {"t": 2.6, "type": "click", "key": "canvas-done"},
+  {"t": 3.2, "type": "mark", "name": "end"}
+]

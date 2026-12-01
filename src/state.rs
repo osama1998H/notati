@@ -259,6 +259,12 @@ pub struct State {
     /// The toolbar title is being renamed.
     pub renaming: bool,
     pub title_edit: TextEdit,
+    /// The canvas open in the editor sheet, if any.
+    pub canvas: Option<Box<crate::canvases::Session>>,
+    /// Drawings the open page shows (its embedded canvases, or the open canvas).
+    pub drawings: crate::canvases::Drawings,
+    /// Width of the reading column, for sizing embedded canvases.
+    pub page_w: f32,
 }
 
 impl State {
@@ -335,6 +341,9 @@ impl State {
             linked_from_preview: false,
             renaming: false,
             title_edit: TextEdit::new(""),
+            canvas: None,
+            drawings: Default::default(),
+            page_w: 0.0,
         };
         if let Some((w, f)) = store::load_layout() {
             s.sidebar_w = w.clamp(SIDEBAR_MIN, SIDEBAR_MAX);
@@ -413,7 +422,10 @@ impl State {
         let Some(kind) = Kind::of(path) else { return };
         self.inline = None;
         self.linked_block = None;
-        let text = match store::read_text(path) {
+        // A canvas is drawn from its file, never loaded as text (or autosave would write text
+        // over it).
+        let text = if kind == Kind::Canvas { Ok(String::new()) } else { store::read_text(path) };
+        let text = match text {
             Ok(text) => text,
             Err(e) => {
                 self.notice = Some(Notice { text: format!("Couldn't open {}: {e}", file_name(path)), until: 8.0 });
@@ -426,6 +438,7 @@ impl State {
         self.confirm_trash = false;
         self.image_handles.borrow_mut().clear();
         self.images_ready = 0;
+        self.refresh_drawings(true);
     }
 
     /// If the open note changed on disk (another app edited it) and we hold no unsaved edits,
@@ -446,6 +459,9 @@ impl State {
         if now != open.disk_mtime {
             self.load_note(&open.path);
             self.refresh_current_meta(now);
+        } else {
+            // An embedded canvas may have been changed by another app.
+            self.refresh_drawings(true);
         }
         // A full scan costs ~17 µs a note; skip it unless files came, went or were renamed.
         if self.store.signature(&self.folders) != self.dir_sig {
@@ -644,8 +660,13 @@ impl State {
         self.inline_changed(tx);
     }
 
-    /// ⌘E: flip between reading and writing (split view goes back to reading).
+    /// ⌘E: flip between reading and writing (split view goes back to reading). On a canvas,
+    /// open it for drawing.
     pub fn toggle_edit(&mut self, tx: &mut Tx) {
+        if self.current_kind() == Kind::Canvas {
+            self.edit_open_canvas(tx);
+            return;
+        }
         self.mode = match self.mode {
             Mode::Read => Mode::Edit,
             Mode::Edit | Mode::Split => Mode::Read,
@@ -656,6 +677,9 @@ impl State {
 
     /// ⌘\: editor and preview side by side, or back to the single view.
     pub fn toggle_split(&mut self, tx: &mut Tx) {
+        if self.current_kind() == Kind::Canvas {
+            return;
+        }
         self.mode = if self.mode == Mode::Split { self.single_mode } else { Mode::Split };
         self.focus_editor_if_writing(tx);
     }
@@ -684,9 +708,11 @@ impl State {
 
     /// The editor's text changed.
     pub fn edited(&mut self, tx: &mut Tx) {
-        if self.open.is_none() {
+        if self.open.is_none() || self.current_kind() == Kind::Canvas {
             return;
         }
+        // A canvas link typed or pasted: load its drawing.
+        self.refresh_drawings(false);
         if let Some(Effect::WakeAt(due)) = self.save.step(Event::Edited { now: tx.clock() }) {
             tx.wake_at(due);
         }
@@ -701,6 +727,7 @@ impl State {
             self.write_now(tx);
             changed = true;
         }
+        changed |= self.canvas_tick(now, tx);
         if self.notice.as_ref().is_some_and(|n| now >= n.until) {
             self.notice = None;
             changed = true;
@@ -763,7 +790,7 @@ impl State {
     }
 
     fn write_file(&mut self) -> Result<(), String> {
-        let Some(open) = self.open.as_mut() else { return Ok(()) };
+        let Some(open) = self.open.as_mut().filter(|o| o.kind != Kind::Canvas) else { return Ok(()) };
         store::write_atomic(&open.path, self.editor.text.as_bytes()).map_err(|e| e.to_string())?;
         open.disk_mtime = store::modified(&open.path);
         let mtime = open.disk_mtime;
@@ -771,12 +798,19 @@ impl State {
         Ok(())
     }
 
-    /// Update the open note's title, snippet and search text from the buffer.
+    /// Update the open note's title and search text from the buffer.
     fn refresh_current_meta(&mut self, mtime: Option<SystemTime>) {
         let Some(open) = &self.open else { return };
         let Some(i) = self.notes.iter().position(|n| n.path == open.path) else { return };
         let modified = mtime.unwrap_or(self.notes[i].modified);
-        self.notes[i] = store::describe(open.path.clone(), &self.editor.text, modified, open.kind);
+        self.notes[i] = match open.kind {
+            // A canvas's words come from its drawing, never the (empty) text buffer.
+            Kind::Canvas => match self.drawings.get(&open.path) {
+                Some((_, doc)) => store::describe_canvas(open.path.clone(), doc, modified),
+                None => return,
+            },
+            _ => store::describe(open.path.clone(), &self.editor.text, modified, open.kind),
+        };
         store::sort_notes(&mut self.notes);
         self.refilter();
     }
@@ -883,6 +917,10 @@ impl State {
             self.say(tx, "Open a note to pin it as a sticky.".into());
             return;
         };
+        if self.current_kind() == Kind::Canvas {
+            self.say(tx, "Only notes can be pinned as sticky notes.".into());
+            return;
+        }
         self.finish_inline(tx);
         self.flush(tx);
         let (Some(sticky), Some(me)) = (self.peer_win.clone(), self.this_win.clone()) else { return };
@@ -978,9 +1016,11 @@ impl State {
                 self.edited(tx);
                 self.flush(tx);
             }
-            Kind::Text => {
+            Kind::Text | Kind::Canvas => {
                 self.flush(tx);
-                let dest = store::unique_path(&self.store.dir, &name, "txt");
+                let (_, ext) = store::name_parts(&open.path);
+                let dir = open.path.parent().map(Path::to_path_buf).unwrap_or_else(|| self.store.dir.clone());
+                let dest = store::unique_path(&dir, &name, &ext);
                 match std::fs::rename(&open.path, &dest) {
                     Ok(()) => {
                         self.rescan();
@@ -1075,6 +1115,20 @@ impl State {
     pub fn ask_export(&mut self, tx: &mut Tx) {
         let Some(open) = &self.open else { return };
         let name = open.path.file_name().and_then(|n| n.to_str()).unwrap_or("Note.md").to_string();
+        if open.kind == Kind::Canvas {
+            // A canvas is already a picture: export copies the file.
+            let src = open.path.clone();
+            let options = FileDialogOptions { title: "Export canvas".into(), file_name: Some(name), ..Default::default() }.filter("SVG picture", &["svg"]);
+            tx.save_file(options, move |s: &mut State, result, tx| match result {
+                Ok(Some(dest)) => match std::fs::copy(&src, &dest) {
+                    Ok(_) => s.say(tx, format!("Exported to {}", dest.display())),
+                    Err(e) => s.say(tx, format!("Couldn't export: {e}")),
+                },
+                Ok(None) => {}
+                Err(e) => s.say(tx, format!("Couldn't open the save dialog: {e}")),
+            });
+            return;
+        }
         let options = FileDialogOptions { title: "Export note".into(), file_name: Some(name), ..Default::default() }
             .filter("Notes", &["md", "markdown", "txt"]);
         tx.save_file(options, |s: &mut State, result, tx| match result {

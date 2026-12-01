@@ -59,6 +59,8 @@ pub fn reader(s: &State, cx: &Cx<State>, t: &Tokens, k: &'static Kit, key: &'sta
     };
     let tail = if t.compact { 70.0 } else { 160.0 };
     let page = match s.current_kind() {
+        // The sticky never shows a canvas; the main window draws a canvas page instead.
+        Kind::Canvas => column(),
         Kind::Text => column().pb(tail).child(
             text(s.editor.text.clone()).font(theme::body(t)).color(t.ink).selectable(true)
                 .selection_color(t.selection).wrap().w_full().dir(t.text_dir),
@@ -122,7 +124,12 @@ fn rows(s: &State) -> Vec<Row> {
 
 fn blocks_page(s: &State, column: El, t: Tokens, k: &'static Kit) -> El {
     let rows = Rc::new(rows(s));
-    let column = column.key("pages").selection_group(true);
+    // The column's width sizes embedded canvases.
+    let column = column.key("pages").selection_group(true).on_layout(|s: &mut State, r| {
+        if (s.page_w - r[2]).abs() > 0.5 {
+            s.page_w = r[2];
+        }
+    });
     if rows.len() <= VIRTUAL_AFTER {
         let mut page = column;
         for i in 0..rows.len() {
@@ -165,6 +172,7 @@ fn row_el(s: &State, rows: &[Row], i: usize, t: &Tokens, k: &'static Kit) -> El 
         Row::Block(r) => {
             let Some(src) = s.editor.text.get(r.clone()) else { return el() };
             let (range, edit_range) = (r.clone(), r.clone());
+            let embed = crate::canvases::canvas_embed(src).map(|(_, target)| target);
             let linked = s.linked_block.as_ref().is_some_and(|l| l.start < r.end && l.end > r.start);
             let mut block = col().key(format!("r{i}")).w_full().pt(gap)
                 .child(page_block(s, src, r.start, t, k))
@@ -174,9 +182,12 @@ fn row_el(s: &State, rows: &[Row], i: usize, t: &Tokens, k: &'static Kit) -> El 
                         s.link_from_preview(range.clone(), tx);
                     }
                 })
-                // Double-click edits the block in place, with the clicked word selected.
+                // Double-click edits the block in place, with the clicked word selected (an
+                // embedded canvas opens for drawing instead).
                 .on_double_press_tx(move |s: &mut State, tx| {
-                    if s.mode != Mode::Split {
+                    if let Some(target) = &embed {
+                        s.edit_embed(target, tx);
+                    } else if s.mode != Mode::Split {
                         let at = tx.press_point().map(|p| (p.window_x, p.window_y));
                         s.begin_inline(edit_range.clone(), at, tx);
                     }
@@ -192,6 +203,9 @@ fn row_el(s: &State, rows: &[Row], i: usize, t: &Tokens, k: &'static Kit) -> El 
 
 /// One block as the page shows it.
 fn page_block(s: &State, src: &str, base: usize, t: &Tokens, k: &'static Kit) -> El {
+    if let Some((alt, target)) = crate::canvases::canvas_embed(src) {
+        return super::canvas::embed(s, &alt, &target, t);
+    }
     // Underline isn't something markdown draws: a block with `<u>` that has a rich form
     // (paragraph, heading, list, quote) is drawn here instead, the way the page draws it.
     if src.contains("<u>")

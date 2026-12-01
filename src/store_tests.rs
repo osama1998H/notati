@@ -75,7 +75,6 @@ fn trash_moves_into_hidden_folder_and_scan_skips_it() {
     let notes = store.scan().unwrap();
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].title, "Keep");
-    assert_eq!(notes[0].snippet, "body");
 }
 
 #[test]
@@ -133,9 +132,9 @@ fn long_first_lines_are_cut_at_a_word() {
 }
 
 #[test]
-fn snippet_skips_the_line_used_as_title() {
+fn title_falls_back_to_the_first_line() {
     let n = describe(PathBuf::from("/x/a.md"), "First line\n\nSecond line", SystemTime::UNIX_EPOCH, Kind::Markdown);
-    assert_eq!((n.title.as_str(), n.snippet.as_str()), ("First line", "Second line"));
+    assert_eq!(n.title, "First line");
 }
 
 #[test]

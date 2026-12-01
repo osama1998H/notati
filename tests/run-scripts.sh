@@ -234,3 +234,30 @@ for key in ["set-appearance-Dark", "set-font-Georgia", "set-size-Large"]:
     assert n and "checked" in n.get("states", []), f"{key} not picked: {n}"
 PY
 echo "ok: settings sheet picks appearance, font and size"
+
+# 17. Canvases: draw a box and an ellipse, connect them with an arrow, label the box, Esc to
+#     close. The drawing lands in the .canvas.svg file, the arrow attached at both ends.
+cp -R tests/fixtures/notes "$WORK/canvas"
+NOTATI_DIR="$WORK/canvas" "$BIN" --scene canvas-new --script tests/scripts/canvas-draw.json --tree "$WORK/canvas-tree.json" --size 1180x780 >/dev/null 2>&1 || fail "canvas draw script crashed"
+F="$WORK/canvas/Work/Release flow.canvas.svg"
+grep -q '^<svg ' "$F" || fail "canvas is not an SVG"
+grep -qE "$(printf '^rect\t1\t.*\tStart$')" "$F" || fail "labelled box not saved: $(grep -a '^rect' "$F")"
+grep -qE "$(printf '^ellipse\t2\t')" "$F" || fail "ellipse not saved"
+grep -qE "$(printf '^line\t3\t[^\t]*\t[^\t]*\tarrow-end\t[^ ]+ [^ ]+ 1 [^ ]+ [^ ]+ 2 0\t')" "$F" || fail "arrow not attached to both shapes: $(grep -a '^line' "$F")"
+! grep -q '"canvas-sheet"' "$WORK/canvas-tree.json" || fail "Esc did not close the canvas"
+echo "ok: drawing on a canvas, arrows attach to shapes, the file is an SVG"
+
+# 18. ⇧⌘D in a note: a canvas is made beside it and embedded; what's drawn is saved.
+cp -R tests/fixtures/notes "$WORK/insert"
+NOTATI_DIR="$WORK/insert" "$BIN" --scene formatting --script tests/scripts/canvas-insert.json --size 1180x780 >/dev/null 2>&1 || fail "canvas insert script crashed"
+[ -f "$WORK/insert/Formatting canvas.canvas.svg" ] || fail "no canvas made beside the note: $(ls "$WORK/insert")"
+grep -qx '!\[Formatting canvas\](Formatting%20canvas.canvas.svg)' "$WORK/insert/Formatting.md" || fail "canvas not embedded: $(tail -3 "$WORK/insert/Formatting.md")"
+grep -qE "$(printf '^diamond\t1\t.*\tDecide$')" "$WORK/insert/Formatting canvas.canvas.svg" || fail "drawing not saved"
+echo "ok: inserting a canvas into a note"
+
+# 19. Renaming a canvas in its sheet renames the file and the note's link follows.
+cp -R tests/fixtures/notes "$WORK/canvasname"
+NOTATI_DIR="$WORK/canvasname" "$BIN" --scene canvas-embed --script tests/scripts/canvas-rename.json --size 1180x780 >/dev/null 2>&1 || fail "canvas rename script crashed"
+[ -f "$WORK/canvasname/Work/Shipping flow.canvas.svg" ] && [ ! -e "$WORK/canvasname/Work/Release flow.canvas.svg" ] || fail "canvas not renamed: $(ls "$WORK/canvasname/Work")"
+grep -qx '!\[Shipping flow\](Shipping%20flow.canvas.svg)' "$WORK/canvasname/Work/Release plan.md" || fail "link didn't follow the rename"
+echo "ok: renaming a canvas keeps its embed working"

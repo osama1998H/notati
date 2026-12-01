@@ -1,0 +1,15 @@
+[
+  {"t": 0.2, "type": "click", "x": 1000, "y": 700},
+  {"t": 0.4, "type": "key", "name": "r"},
+  {"t": 0.6, "type": "drag", "x": 200, "y": 300, "dx": 160, "dy": 100, "dur": 0.3},
+  {"t": 1.2, "type": "key", "name": "o"},
+  {"t": 1.4, "type": "drag", "x": 600, "y": 300, "dx": 160, "dy": 100, "dur": 0.3},
+  {"t": 2.0, "type": "key", "name": "a"},
+  {"t": 2.2, "type": "drag", "x": 280, "y": 350, "dx": 400, "dy": 0, "dur": 0.4},
+  {"t": 2.9, "type": "double-click", "x": 240, "y": 385},
+  {"t": 3.2, "type": "type", "text": "Start"},
+  {"t": 3.8, "type": "key", "name": "Escape"},
+  {"t": 4.0, "type": "key", "name": "Escape"},
+  {"t": 4.2, "type": "key", "name": "Escape"},
+  {"t": 4.8, "type": "mark", "name": "end"}
+]

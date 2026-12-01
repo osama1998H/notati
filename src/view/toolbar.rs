@@ -46,8 +46,15 @@ pub fn toolbar(s: &State, t: &Tokens) -> El {
         );
     }
 
-    if s.open.is_some() {
-        bar = bar.child(direction_button(s, t)).child(mode_switch(s, t));
+    if s.current_kind() == Kind::Canvas && s.open.is_some() {
+        bar = bar.child(
+            row().key("edit-canvas").role("button").label("Edit canvas").help("Draw on this canvas  ⌘E")
+                .focusable(true).h(26.0).px(12.0).radius(7.0).center_y().fill(t.ink).hover_fill(t.ink.alpha(0.88))
+                .child(text("Edit Canvas").font(theme::UI_STRONG.sz(12.0)).color(t.sheet))
+                .on_press_tx(|s: &mut State, tx| s.edit_open_canvas(tx)),
+        );
+    } else if s.open.is_some() {
+        bar = bar.child(insert_canvas_button(s, t)).child(direction_button(s, t)).child(mode_switch(s, t));
     }
     col().w_full().child(bar).child(el().h(1.0).w_full().fill(t.rule))
 }
@@ -103,6 +110,24 @@ fn title_el(s: &State, title: String, file: String, t: &Tokens) -> El {
         .focusable(true).grow(1.0).shrink().h(30.0).px(8.0).radius(6.0).center_y().hover_fill(t.hover)
         .child(text(title).font(theme::TITLE).color(t.ink).truncate().dir(Direction::Auto).grow(1.0).shrink())
         .on_press_tx(|s: &mut State, tx| s.start_rename(tx))
+}
+
+/// Puts a new canvas into the note, where you are, and opens it for drawing.
+fn insert_canvas_button(s: &State, t: &Tokens) -> El {
+    if s.current_kind() != Kind::Markdown {
+        return el();
+    }
+    let ink = t.graphite;
+    let glyph = rune::canvas(
+        rune::Shape::new()
+            .stroke_with(vec![[2.5, 3.5], [10.0, 3.5], [10.0, 9.5], [2.5, 9.5]], true, 1.3, rune::LineCap::Round, ink)
+            .stroke_with(crate::canvas::model::ellipse_points([9.0, 8.0, 16.0, 15.0]), true, 1.3, rune::LineCap::Round, ink),
+    )
+    .size(18.0, 18.0);
+    row().key("insert-canvas").role("button").label("Insert canvas").help("Insert a canvas  ⇧⌘D")
+        .focusable(true).h(26.0).px(7.0).radius(7.0).center_y().hover_fill(t.hover)
+        .child(glyph)
+        .on_press_tx(|s: &mut State, tx| s.insert_canvas(tx))
 }
 
 /// The note's text direction: Automatic, Right to Left or Left to Right.

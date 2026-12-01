@@ -1,5 +1,7 @@
 //! The window: sidebar on the left, the open note on the right.
 
+mod canvas;
+mod drawing;
 mod editor;
 mod handle;
 mod outline;
@@ -67,6 +69,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if s.drop_over {
         root = root.child(drop_veil(&t));
     }
+    if s.canvas.is_some() {
+        root = root.child(canvas::sheet(s, &t, cx.layout_size("root")));
+    }
     if let Some(n) = &s.notice {
         root = root.child(notice(&n.text, &t));
     }
@@ -94,6 +99,9 @@ pub fn tokens_for(s: &State, base: Tokens) -> Tokens {
 
 /// The open note in the current mode.
 fn note(s: &State, cx: &Cx<State>, t: &Tokens, k: &'static rune_kit::Kit, split_w: Option<f32>) -> El {
+    if s.current_kind() == crate::store::Kind::Canvas {
+        return canvas::page(s, t, cx.layout_size("canvas-page"));
+    }
     match s.mode {
         Mode::Read => reader::reader(s, cx, t, k, "reader"),
         Mode::Edit => editor::editor(s, t, true),

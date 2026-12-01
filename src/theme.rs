@@ -27,6 +27,8 @@ pub struct Tokens {
     pub selection: Color,
     /// Code block fill.
     pub code_fill: Color,
+    /// Selection outlines and handles on a canvas (the kit's ink blue).
+    pub accent: Color,
     /// The sticky note: smaller type, tighter spacing.
     pub compact: bool,
     /// Direction of the open note's text: automatic per paragraph, or forced either way.
@@ -54,6 +56,7 @@ pub fn tokens(dark: bool) -> Tokens {
             hover: hex("#E4E7EB").alpha(0.06),
             selection: hex("#D9BC3A").alpha(0.32),
             code_fill: hex("#171B21"),
+            accent: hex("#8FB0E0"),
             compact: false,
             text_dir: rune::Direction::Auto,
             read_family: SERIF,
@@ -72,6 +75,7 @@ pub fn tokens(dark: bool) -> Tokens {
             hover: hex("#1F2A3A").alpha(0.05),
             selection: hex("#F2D544").alpha(0.55),
             code_fill: hex("#F3F5F4"),
+            accent: hex("#2E6BD6"),
             compact: false,
             text_dir: rune::Direction::Auto,
             read_family: SERIF,
@@ -140,6 +144,11 @@ pub fn kit(dark: bool) -> &'static Kit {
     } else {
         L.get_or_init(|| Kit::from_palette(PaletteSeed { bg: hex("#FFFFFF"), fg: hex("#1F2A3A"), accent: hex("#2E4E7E") }))
     }
+}
+
+/// Text on a canvas: the system face, so drawings read like the app's own labels.
+pub fn canvas_text(size: f32) -> TextStyle {
+    TextStyle::new(size, 450.0).lh(crate::canvas::file::line_height(size))
 }
 
 /// The reading face: New York ships with macOS; the rest are fallbacks.

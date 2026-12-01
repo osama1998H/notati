@@ -32,10 +32,11 @@ pub fn sidebar(s: &State, t: &Tokens) -> El {
     let plus = el().size(12.0, 12.0)
         .child(el().pin(Some(0.0), Some(5.25), None, None).w(12.0).h(1.5).radius(0.75).fill(t.ink))
         .child(el().pin(Some(5.25), Some(0.0), None, None).w(1.5).h(12.0).radius(0.75).fill(t.ink));
-    let new_note = el().key("new-note").role("button").label("New note").help("New note  ⌘N").focusable(true)
+    // + offers what can be made: a note, a canvas, a folder.
+    let new_note = el().key("new-note").role("button").label("New").help("New note or canvas").focusable(true)
         .size(28.0, 28.0).radius(7.0).center().hover_fill(t.hover)
         .child(plus)
-        .on_press_tx(|s: &mut State, tx| s.new_note(tx));
+        .on_press_tx(|_: &mut State, tx| new_menu(tx));
     let new_folder = el().key("new-folder").role("button").label("New folder").help("New folder  ⌘⇧N").focusable(true)
         .size(28.0, 28.0).radius(7.0).center().hover_fill(t.hover)
         .child(folder_glyph(t.ink, true))
@@ -70,9 +71,11 @@ pub fn sidebar(s: &State, t: &Tokens) -> El {
     };
 
     let folder = s.store.dir.file_name().and_then(|n| n.to_str()).unwrap_or("Notes").to_string();
-    let count = match s.notes.len() {
-        1 => "1 note".to_string(),
-        n => format!("{n} notes"),
+    let canvases = s.notes.iter().filter(|n| n.kind == Kind::Canvas).count();
+    let count = match (s.notes.len() - canvases, canvases) {
+        (1, 0) => "1 note".to_string(),
+        (n, 0) => format!("{n} notes"),
+        (n, c) => format!("{n} {} · {c} {}", if n == 1 { "note" } else { "notes" }, if c == 1 { "canvas" } else { "canvases" }),
     };
     // Dropping a note on the footer moves it to the top level.
     let to_top = s.drag_note.is_some() && s.drop_target.as_ref().is_some_and(|d| d.as_os_str().is_empty());
@@ -101,6 +104,17 @@ fn folder_glyph(c: rune::Color, plus: bool) -> El {
             .child(el().pin(Some(7.35), Some(4.8), None, None).w(1.3).h(6.0).radius(0.65).fill(c));
     }
     g
+}
+
+/// A canvas in the list: a box and a circle, small, beside its name.
+fn canvas_glyph(c: rune::Color) -> El {
+    rune::canvas(
+        rune::Shape::new()
+            .stroke_with(vec![[1.0, 2.0], [8.0, 2.0], [8.0, 7.5], [1.0, 7.5]], true, 1.2, rune::LineCap::Round, c)
+            .stroke_with(crate::canvas::model::ellipse_points([6.5, 6.0, 12.5, 12.0]), true, 1.2, rune::LineCap::Round, c),
+    )
+    .size(13.0, 13.0)
+    .mr(-2.0)
 }
 
 /// A disclosure arrow from two short bars; it turns down when the folder is open.
@@ -156,30 +170,26 @@ fn note_row(s: &State, n: &NoteMeta, depth: usize, top: f32, t: &Tokens) -> El {
     let selected = s.open.as_ref().is_some_and(|o| o.path == n.path);
     let dragging = s.drag_note.as_ref() == Some(&n.path);
     let (open, drag, menu) = (n.path.clone(), n.path.clone(), n.path.clone());
-    let snippet = match (n.snippet.is_empty(), n.kind) {
-        (true, Kind::Text) => "Plain text".to_string(),
-        (true, Kind::Markdown) => "Empty".to_string(),
-        (false, _) => n.snippet.clone(),
-    };
     // Searching flattens the tree: say which folder each result is in.
     let folder = s.store.folder_of(&n.path);
-    let mut second = row().w_full().gap(6.0).center_y();
-    if !s.search.text.trim().is_empty() && !folder.as_os_str().is_empty() {
-        second = second.child(text(folder.to_string_lossy().replace('/', " / ")).font(theme::UI_SMALL.sz(11.0)).color(t.ink.alpha(0.6)));
-    }
-    second = second.child(text(snippet).font(theme::UI_SMALL).color(t.graphite).truncate().grow(1.0).shrink());
+    let place = if !s.search.text.trim().is_empty() && !folder.as_os_str().is_empty() {
+        text(folder.to_string_lossy().replace('/', " / ")).font(theme::UI_SMALL.sz(11.0)).color(t.graphite).truncate().shrink()
+    } else {
+        el()
+    };
+    // Just the title: one quiet line per note.
     row().key(list_key(&n.path)).role("button").label(n.title.clone()).checked(selected).focusable(true)
         .w_full().h(NOTE_H).py(2.0).opacity(if dragging { 0.45 } else { 1.0 })
         .child(
             // Auto: a row whose title is Arabic or Hebrew lays out right to left.
-            col().w_full().h_full().radius(7.0).pl(12.0 + depth as f32 * INDENT).pr(12.0).gap(3.0).justify_center().dir(Direction::Auto)
+            row().w_full().h_full().radius(7.0).pl(12.0 + depth as f32 * INDENT).pr(12.0).gap(8.0).center_y().dir(Direction::Auto)
                 .fill(if selected { t.sheet } else { rune::Color::TRANSPARENT })
                 .border(1.0, if selected { t.rule } else { rune::Color::TRANSPARENT })
                 .hover_fill(if selected { t.sheet } else { t.hover })
-                .child(row().w_full().gap(8.0).center_y()
-                    .child(text(n.title.clone()).font(theme::UI_STRONG).color(t.ink).truncate().grow(1.0).shrink())
-                    .child(text(relative_time(n.modified)).font(theme::UI_SMALL.sz(11.0)).color(t.graphite)))
-                .child(second),
+                .child(if n.kind == Kind::Canvas { canvas_glyph(t.graphite) } else { el() })
+                .child(text(n.title.clone()).font(if selected { theme::UI_STRONG } else { theme::UI }).color(t.ink).truncate().grow(1.0).shrink())
+                .child(place)
+                .child(text(relative_time(n.modified)).font(theme::UI_SMALL.sz(11.0)).color(t.graphite)),
         )
         .on_press_tx(move |s: &mut State, tx| s.open_note(&open, tx))
         // Drag a note onto a folder (or the footer) to move it there.
@@ -205,6 +215,21 @@ fn note_row(s: &State, n: &NoteMeta, depth: usize, top: f32, t: &Tokens) -> El {
         .on_secondary_press(move |s: &mut State, p, tx| note_menu(s, menu.clone(), p, tx))
 }
 
+/// The + button's menu.
+fn new_menu(tx: &mut Tx) {
+    let menu = PopupMenu::new()
+        .item(PopupItem::new("note", "New Note"))
+        .item(PopupItem::new("canvas", "New Canvas"))
+        .separator()
+        .item(PopupItem::new("folder", "New Folder"));
+    tx.popup_menu(menu, "new-note", |s: &mut State, picked, tx| match picked.map(|p| p.to_string()).as_deref() {
+        Some("note") => s.new_note(tx),
+        Some("canvas") => s.new_canvas(tx),
+        Some("folder") => s.new_folder(tx),
+        _ => {}
+    });
+}
+
 fn note_menu(s: &State, path: PathBuf, press: rune::PointerPress, tx: &mut Tx) {
     let here = s.store.folder_of(&path);
     let targets = s.move_targets();
@@ -212,9 +237,17 @@ fn note_menu(s: &State, path: PathBuf, press: rune::PointerPress, tx: &mut Tx) {
     for (i, (label, rel)) in targets.iter().enumerate() {
         move_to = move_to.item(PopupItem::new(format!("move:{i}"), label.clone()).enabled(*rel != here));
     }
-    let menu = PopupMenu::new()
-        .item(PopupItem::new("open", "Open"))
-        .item(PopupItem::new("pin", "Pin as Sticky Note"))
+    let canvas = Kind::of(&path) == Some(Kind::Canvas);
+    // A canvas can go into the note that's open (not into itself, nor into a .txt).
+    let into_note = canvas && s.open.as_ref().is_some_and(|o| o.kind == Kind::Markdown);
+    let mut menu = PopupMenu::new().item(PopupItem::new("open", "Open"));
+    menu = if canvas {
+        menu.item(PopupItem::new("draw", "Edit Canvas"))
+            .item(PopupItem::new("embed", "Insert into Open Note").enabled(into_note))
+    } else {
+        menu.item(PopupItem::new("pin", "Pin as Sticky Note"))
+    };
+    let menu = menu
         .item(PopupItem::new("rename", "Rename…"))
         .submenu("Move to", move_to)
         .separator()
@@ -227,8 +260,13 @@ fn note_menu(s: &State, path: PathBuf, press: rune::PointerPress, tx: &mut Tx) {
             }
             return;
         }
+        if id == "embed" {
+            s.embed_canvas(&path, tx);
+            return;
+        }
         s.open_note(&path, tx);
         match id.as_str() {
+            "draw" => s.edit_open_canvas(tx),
             "pin" => s.pin_sticky(tx),
             "rename" => s.start_rename(tx),
             "trash" => s.confirm_trash = true,
@@ -240,6 +278,7 @@ fn note_menu(s: &State, path: PathBuf, press: rune::PointerPress, tx: &mut Tx) {
 fn folder_menu(rel: PathBuf, press: rune::PointerPress, tx: &mut Tx) {
     let menu = PopupMenu::new()
         .item(PopupItem::new("new-note", "New Note Here"))
+        .item(PopupItem::new("new-canvas", "New Canvas Here"))
         .item(PopupItem::new("new-folder", "New Folder Inside"))
         .separator()
         .item(PopupItem::new("rename", "Rename…"))
@@ -250,6 +289,10 @@ fn folder_menu(rel: PathBuf, press: rune::PointerPress, tx: &mut Tx) {
             "new-note" => {
                 s.folder_focus = Some(rel.clone());
                 s.new_note(tx);
+            }
+            "new-canvas" => {
+                s.folder_focus = Some(rel.clone());
+                s.new_canvas(tx);
             }
             "new-folder" => {
                 s.folder_focus = Some(rel.clone());

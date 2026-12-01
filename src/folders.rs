@@ -17,7 +17,7 @@ mod tests;
 
 /// Height of a folder row and a note row in the list, in points.
 pub const FOLDER_H: f32 = 34.0;
-pub const NOTE_H: f32 = 58.0;
+pub const NOTE_H: f32 = 34.0;
 
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub enum ListRow {

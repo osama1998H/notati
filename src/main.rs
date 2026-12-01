@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 
 mod blocks;
+mod canvas;
+mod canvases;
 mod folders;
 mod rich;
 mod save;
@@ -28,8 +30,16 @@ fn init() -> State {
 
 /// Every shortcut, so they work the same from the menu bar and in headless scripts.
 fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    // The canvas sheet takes every key while it's up.
+    if s.canvas_open() {
+        return s.canvas_key(ev, tx);
+    }
     let shift = ev.mods.shift;
-    if ev.is_command('n') && shift {
+    if ev.is_command('n') && ev.mods.alt {
+        s.new_canvas(tx);
+    } else if ev.is_command('d') && shift {
+        s.insert_canvas(tx);
+    } else if ev.is_command('n') && shift {
         s.new_folder(tx);
     } else if ev.is_command('n') {
         s.new_note(tx);
@@ -72,11 +82,14 @@ fn on_quit_request(s: &mut State, tx: &mut Tx) -> QuitResponse {
 /// Save before closing. If the save fails, stay open once and say so; a second try leaves.
 fn leave(s: &mut State, tx: &mut Tx) -> bool {
     s.flush(tx);
-    if !s.save.is_dirty() || s.leave_armed {
+    s.flush_canvas(tx);
+    let canvas_unsaved = s.canvas.as_ref().is_some_and(|c| c.save.is_dirty());
+    if (!s.save.is_dirty() && !canvas_unsaved) || s.leave_armed {
         return true;
     }
     s.leave_armed = true;
-    s.say(tx, "Couldn't save this note. Close again to leave without saving.".into());
+    let what = if canvas_unsaved { "canvas" } else { "note" };
+    s.say(tx, format!("Couldn't save this {what}. Close again to leave without saving."));
     false
 }
 
@@ -90,27 +103,47 @@ fn menu(title: &str, shortcut: &str, menu: &str, f: fn(&mut State, &mut Tx)) -> 
     if shortcut == "cmd+backspace" { item.keys_first() } else { item }
 }
 
+/// A menu action that waits while the canvas sheet is up (it would act on the note beneath).
+macro_rules! note_action {
+    ($f:expr) => {
+        |s: &mut State, tx: &mut Tx| {
+            if !s.canvas_open() {
+                let f: fn(&mut State, &mut Tx) = $f;
+                f(s, tx);
+            }
+        }
+    };
+}
+
 fn menus() -> Vec<MenuItem<State>> {
     vec![
         // In the app menu, where macOS keeps it.
         MenuItem::new("Settings…", |s: &mut State, _| s.settings_open = !s.settings_open)
             .key_equivalent("cmd+,".parse().expect("valid shortcut")),
-        menu("New Note", "cmd+n", "File", |s, tx| s.new_note(tx)),
-        menu("New Folder", "cmd+shift+n", "File", |s, tx| s.new_folder(tx)),
-        menu("Importâ¦", "cmd+o", "File", |s, tx| s.ask_import(tx)),
+        menu("New Note", "cmd+n", "File", note_action!(|s, tx| s.new_note(tx))),
+        menu("New Folder", "cmd+shift+n", "File", note_action!(|s, tx| s.new_folder(tx))),
+        menu("New Canvas", "cmd+alt+n", "File", note_action!(|s, tx| s.new_canvas(tx))),
+        menu("Insert Canvas in Note", "cmd+shift+d", "File", note_action!(|s, tx| s.insert_canvas(tx))),
+        menu("Importâ¦", "cmd+o", "File", note_action!(|s, tx| s.ask_import(tx))),
         MenuItem::separator().menu("File"),
-        menu("Save", "cmd+s", "File", |s, tx| s.flush(tx)),
-        menu("Export Asâ¦", "cmd+shift+s", "File", |s, tx| s.ask_export(tx)),
-        menu("Rename Note", "cmd+r", "File", |s, tx| s.start_rename(tx)),
-        menu("Convert to Markdown", "", "File", |s, tx| s.convert_to_markdown(tx)),
+        menu("Save", "cmd+s", "File", |s, tx| {
+            s.flush(tx);
+            s.flush_canvas(tx);
+        }),
+        menu("Export Asâ¦", "cmd+shift+s", "File", note_action!(|s, tx| s.ask_export(tx))),
+        menu("Rename Note", "cmd+r", "File", note_action!(|s, tx| s.start_rename(tx))),
+        menu("Convert to Markdown", "", "File", note_action!(|s, tx| s.convert_to_markdown(tx))),
         MenuItem::separator().menu("File"),
-        menu("Show in Finder", "", "File", |s, tx| s.reveal_current(tx)),
-        menu("Choose Notes Folderâ¦", "", "File", |s, tx| s.ask_folder(tx)),
+        menu("Show in Finder", "", "File", note_action!(|s, tx| s.reveal_current(tx))),
+        menu("Choose Notes Folderâ¦", "", "File", note_action!(|s, tx| s.ask_folder(tx))),
         MenuItem::separator().menu("File"),
-        menu("Move to Trash", "cmd+backspace", "File", |s, _| s.confirm_trash = s.open.is_some()),
-        menu("Write / Read", "cmd+e", "View", |s, tx| s.toggle_edit(tx)),
-        menu("Side by Side", "cmd+\\", "View", |s, tx| s.toggle_split(tx)),
-        menu("Show Notes List", "cmd+0", "View", |s, _| s.sidebar = !s.sidebar),
+        menu("Move to Trash", "cmd+backspace", "File", note_action!(|s, _tx| s.confirm_trash = s.open.is_some())),
+        menu("Write / Read", "cmd+e", "View", note_action!(|s, tx| s.toggle_edit(tx))),
+        menu("Side by Side", "cmd+\\", "View", note_action!(|s, tx| s.toggle_split(tx))),
+        menu("Show Notes List", "cmd+0", "View", |s, _| {
+            // On the canvas sheet, ⌘0 shows the whole drawing.
+            if s.canvas_open() { s.canvas_fit() } else { s.sidebar = !s.sidebar }
+        }),
         MenuItem::submenu("Text Direction", vec![
             MenuItem::new("Automatic", |s: &mut State, _| s.set_text_dir(state::TextDir::Auto)),
             MenuItem::new("Right to Left", |s: &mut State, _| s.set_text_dir(state::TextDir::Rtl)),
@@ -118,8 +151,8 @@ fn menus() -> Vec<MenuItem<State>> {
         ])
         .menu("View"),
         MenuItem::separator().menu("View"),
-        menu("Pin as Sticky Note", "cmd+shift+p", "View", |s, tx| s.pin_sticky(tx)),
-        menu("Find Note", "cmd+f", "View", |s, tx| s.focus_search(tx)),
+        menu("Pin as Sticky Note", "cmd+shift+p", "View", note_action!(|s, tx| s.pin_sticky(tx))),
+        menu("Find Note", "cmd+f", "View", note_action!(|s, tx| s.focus_search(tx))),
     ]
 }
 
@@ -189,6 +222,23 @@ const SCENES: &[Scene] = &[
         s.search = rune::TextEdit::new("done");
         s.refilter();
         scene_open(s, "Field notes");
+    }),
+    ("canvas-embed", |s| scene_open(s, "Release plan")),
+    ("canvas-page", |s| scene_open(s, "Release flow")),
+    ("canvas-edit", |s| {
+        scene_open(s, "Release plan");
+        let path = s.note_dir().join("Release flow.canvas.svg");
+        let from = s.open.as_ref().map(|o| o.path.clone());
+        let _ = s.start_canvas(&path, from);
+    }),
+    ("canvas-new", |s| {
+        scene_open(s, "Release plan");
+        let path = s.note_dir().join("Release flow.canvas.svg");
+        if s.start_canvas(&path, None).is_ok()
+            && let Some(c) = s.canvas.as_mut()
+        {
+            c.editor = crate::canvas::Editor::new(crate::canvas::Doc::new());
+        }
     }),
     ("drop", |s| s.drop_over = true),
     ("trash", |s| s.confirm_trash = true),

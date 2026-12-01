@@ -22,10 +22,15 @@ const SCAN_BYTES: u64 = 256 * 1024;
 pub enum Kind {
     Markdown,
     Text,
+    /// A drawing (`Name.canvas.svg`), see [`crate::canvas`].
+    Canvas,
 }
 
 impl Kind {
     pub fn of(path: &Path) -> Option<Kind> {
+        if is_canvas(path) {
+            return Some(Kind::Canvas);
+        }
         let ext = path.extension()?.to_str()?.to_ascii_lowercase();
         match ext.as_str() {
             "md" | "markdown" => Some(Kind::Markdown),
@@ -35,13 +40,32 @@ impl Kind {
     }
 }
 
+/// `Name.canvas.svg`: a canvas, whatever the case of its extension.
+pub fn is_canvas(path: &Path) -> bool {
+    path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+        let n = n.to_ascii_lowercase();
+        n.len() > ".canvas.svg".len() && n.ends_with(".canvas.svg")
+    })
+}
+
+/// A file's name split into its stem and extension, a canvas's two-part extension kept whole:
+/// `Plan.canvas.svg` is `("Plan", "canvas.svg")`.
+pub fn name_parts(path: &Path) -> (String, String) {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("note");
+    if is_canvas(path) {
+        let cut = name.len() - ".canvas.svg".len();
+        return (name[..cut].to_string(), name[cut + 1..].to_string());
+    }
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("note").to_string();
+    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("md").to_string();
+    (stem, ext)
+}
+
 /// One note as the sidebar knows it.
 #[derive(Clone, Debug)]
 pub struct NoteMeta {
     pub path: PathBuf,
     pub title: String,
-    /// First line of body text after the title, for the sidebar's second line.
-    pub snippet: String,
     /// Lower-cased title and body (first [`SCAN_BYTES`]) for search.
     pub haystack: String,
     pub modified: SystemTime,
@@ -134,7 +158,14 @@ impl Store {
                     continue;
                 }
                 let Ok(meta) = entry.metadata() else { continue };
-                let head = read_head(&path, SCAN_BYTES).unwrap_or_default();
+                // A canvas is read whole: its drawing sits at the start of the file, but a
+                // half-read one wouldn't parse.
+                let head = if kind == Kind::Canvas { read_text(&path).unwrap_or_default() } else { read_head(&path, SCAN_BYTES).unwrap_or_default() };
+                // An SVG that only happens to be named like a canvas is an attachment.
+                if kind == Kind::Canvas && crate::canvas::file::from_svg(&head).is_none() {
+                    other_files.push(self.rel(&dir));
+                    continue;
+                }
                 notes.push(describe(path, &head, meta.modified().unwrap_or(SystemTime::UNIX_EPOCH), kind));
             }
         }
@@ -201,11 +232,19 @@ impl Store {
             return Ok(note.to_path_buf());
         }
         fs::create_dir_all(&dir)?;
-        let stem = note.file_stem().and_then(|s| s.to_str()).unwrap_or("note");
-        let ext = note.extension().and_then(|s| s.to_str()).unwrap_or("md");
-        let dest = unique_path(&dir, stem, ext);
+        let (stem, ext) = name_parts(note);
+        let dest = unique_path(&dir, &stem, &ext);
         fs::rename(note, &dest)?;
         Ok(dest)
+    }
+
+    /// A new, empty canvas in folder `folder` (relative), named `stem` or a numbered `stem`.
+    pub fn create_canvas_in(&self, folder: &Path, stem: &str) -> io::Result<PathBuf> {
+        let dir = self.dir.join(folder);
+        fs::create_dir_all(&dir)?;
+        let path = unique_path(&dir, stem, crate::canvas::file::EXT);
+        write_atomic(&path, crate::canvas::file::to_svg(&crate::canvas::Doc::new(), &|t, _, _| vec![t.to_string()]).as_bytes())?;
+        Ok(path)
     }
 
     /// A new empty markdown note with a unique name.
@@ -249,9 +288,8 @@ impl Store {
     pub fn trash(&self, path: &Path) -> io::Result<PathBuf> {
         let trash = self.dir.join(".trash");
         fs::create_dir_all(&trash)?;
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("note");
-        let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("md");
-        let dest = unique_path(&trash, stem, ext);
+        let (stem, ext) = name_parts(path);
+        let dest = unique_path(&trash, &stem, &ext);
         fs::rename(path, &dest)?;
         Ok(dest)
     }
@@ -270,12 +308,23 @@ pub fn sort_notes(notes: &mut [NoteMeta]) {
     notes.sort_by(|a, b| b.modified.cmp(&a.modified).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())));
 }
 
-/// Build a [`NoteMeta`] from a note's text.
+/// Build a [`NoteMeta`] from a note's text (for a canvas, its file).
 pub fn describe(path: PathBuf, text: &str, modified: SystemTime, kind: Kind) -> NoteMeta {
+    if kind == Kind::Canvas {
+        let doc = crate::canvas::file::from_svg(text).unwrap_or_default();
+        return describe_canvas(path, &doc, modified);
+    }
     let title = title_of(text, &path, kind);
-    let snippet = snippet_of(text, kind);
     let haystack = fold(&format!("{}\n{}", title, text));
-    NoteMeta { path, title, snippet, haystack, modified, kind }
+    NoteMeta { path, title, haystack, modified, kind }
+}
+
+/// A canvas as the sidebar knows it: its name, and the words written on it.
+pub fn describe_canvas(path: PathBuf, doc: &crate::canvas::Doc, modified: SystemTime) -> NoteMeta {
+    let title = name_parts(&path).0;
+    let words = doc.words();
+    let haystack = fold(&format!("{title}\n{words}"));
+    NoteMeta { path, title, haystack, modified, kind: Kind::Canvas }
 }
 
 /// The note's title: its first `# ` heading; else its first line of text (markdown
@@ -285,6 +334,9 @@ pub fn title_of(text: &str, path: &Path, kind: Kind) -> String {
         && let Some((_, title)) = title_line(text)
     {
         return title;
+    }
+    if kind == Kind::Canvas {
+        return name_parts(path).0;
     }
     path.file_stem().and_then(|s| s.to_str()).unwrap_or("Untitled").to_string()
 }
@@ -303,17 +355,6 @@ pub fn title_line(text: &str) -> Option<(usize, String)> {
 pub fn heading_text(line: &str) -> Option<&str> {
     let h = line.trim_start().strip_prefix("# ")?.trim().trim_end_matches('#').trim();
     (!h.is_empty()).then_some(h)
-}
-
-/// The first line of text after the title line, with markdown punctuation stripped.
-fn snippet_of(text: &str, kind: Kind) -> String {
-    let skip = if kind == Kind::Markdown { title_line(text).map(|(i, _)| i) } else { None };
-    prose_lines(text, 400).into_iter()
-        .filter(|&(i, _)| Some(i) != skip)
-        .map(|(_, line)| clean_line(line))
-        .find(|c| !c.is_empty())
-        .map(|c| shorten(&c, 120))
-        .unwrap_or_default()
 }
 
 /// Non-empty lines outside code fences, tables and rules, with their line index.

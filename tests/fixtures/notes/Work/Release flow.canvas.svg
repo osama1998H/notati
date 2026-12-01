@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22.8 -17.5 714.5 384.8" width="715" height="385" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<metadata id="notati-canvas">
+notati-canvas 1
+text	1	ink	bold	-	40 0 206.7 44	Release flow
+rect	2	blue	regular	fill	40 80 200 170	Idea
+ellipse	3	ink	regular	-	300 80 460 170	Sketch it on a canvas
+diamond	4	orange	regular	fill	560 65 720 185	Ship?
+rect	5	green	regular	fill	560 270 720 350	Done
+line	6	ink	regular	arrow-end	206 125 2 294 125 3 0	
+line	7	ink	regular	arrow-end	466 125 3 554 125 4 0	
+line	8	green	regular	arrow-end	640 191 4 640 264 5 0	
+line	9	red	regular	arrow-end	603.1 85.2 4 421.1 80.7 3 -70	
+text	10	red	thin	-	420 230 52.8 21	not yet
+pen	11	purple	regular	-	60 300 64 304.4 68 308.4 72 311.5 76 313.4 80 314 84 313.2 88 311 92 307.7 96 303.6 100 299.2 104 294.8 108 291 112 288.1 116 286.4 120 286.1 124 287.1 128 289.5 132 293 136 297.2 140 301.6 144 305.9 148 309.6 152 312.3 156 313.8 160 313.9 164 312.5 168 309.9 172 306.3 176 302 180 297.6 184 293.3 188 289.8 192 287.3 196 286.1 200 286.3 204 287.9 208 290.7 212 294.5 216 298.8 220 303.2 224 307.4 228 310.7 232 313 236 314 240 313.5 244 311.7 248 308.7 252 304.8 256 300.4 260 296 264 292 268 288.8 272 286.7 276 286 280 286.7 284 288.8 288 292 292 296 296 300.4	
+</metadata>
+<style>.page{fill:#FFFFFF}.s-ink{stroke:#1F2A3A}.f-ink{fill:#1F2A3A}.t-ink{fill:#1F2A3A;fill-opacity:0.12}.s-red{stroke:#D0453B}.f-red{fill:#D0453B}.t-red{fill:#D0453B;fill-opacity:0.12}.s-orange{stroke:#DB7A1F}.f-orange{fill:#DB7A1F}.t-orange{fill:#DB7A1F;fill-opacity:0.12}.s-green{stroke:#2E9466}.f-green{fill:#2E9466}.t-green{fill:#2E9466;fill-opacity:0.12}.s-blue{stroke:#2F6CCB}.f-blue{fill:#2F6CCB}.t-blue{fill:#2F6CCB;fill-opacity:0.12}.s-purple{stroke:#7E4FC4}.f-purple{fill:#7E4FC4}.t-purple{fill:#7E4FC4;fill-opacity:0.12}@media (prefers-color-scheme:dark){.page{fill:#1E242C}.s-ink{stroke:#E4E7EB}.f-ink{fill:#E4E7EB}.t-ink{fill:#E4E7EB;fill-opacity:0.2}.s-red{stroke:#F07A70}.f-red{fill:#F07A70}.t-red{fill:#F07A70;fill-opacity:0.2}.s-orange{stroke:#F2A35A}.f-orange{fill:#F2A35A}.t-orange{fill:#F2A35A;fill-opacity:0.2}.s-green{stroke:#5CC793}.f-green{fill:#5CC793}.t-green{fill:#5CC793;fill-opacity:0.2}.s-blue{stroke:#72A4EE}.f-blue{fill:#72A4EE}.t-blue{fill:#72A4EE;fill-opacity:0.2}.s-purple{stroke:#AE8BEF}.f-purple{fill:#AE8BEF}.t-purple{fill:#AE8BEF;fill-opacity:0.2}}</style>
+<rect class="page" x="22.8" y="-17.5" width="714.5" height="384.8" rx="8"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<text class="f-ink" font-size="34"><tspan x="40" y="34">Release flow</tspan></text>
+<rect x="40" y="80" width="160" height="90" rx="4" class="t-blue" stroke="none"/>
+<rect x="40" y="80" width="160" height="90" rx="4" class="s-blue" stroke-width="2.5"/>
+<text class="f-blue" font-size="16" text-anchor="middle"><tspan x="120" y="130.8">Idea</tspan></text>
+<ellipse cx="380" cy="125" rx="80" ry="45" class="s-ink" stroke-width="2.5"/>
+<text class="f-ink" font-size="16" text-anchor="middle"><tspan x="380" y="120.3">Sketch it on</tspan><tspan x="380" y="141.3">a canvas</tspan></text>
+<polygon points="640,65 720,125 640,185 560,125" class="t-orange" stroke="none"/>
+<polygon points="640,65 720,125 640,185 560,125" class="s-orange" stroke-width="2.5"/>
+<text class="f-orange" font-size="16" text-anchor="middle"><tspan x="640" y="130.8">Ship?</tspan></text>
+<rect x="560" y="270" width="160" height="80" rx="4" class="t-green" stroke="none"/>
+<rect x="560" y="270" width="160" height="80" rx="4" class="s-green" stroke-width="2.5"/>
+<text class="f-green" font-size="16" text-anchor="middle"><tspan x="640" y="315.8">Done</tspan></text>
+<path d="M206 125L294 125" class="s-ink" stroke-width="2.5"/>
+<polyline points="280.9,118.7 294,125 280.9,131.3" class="s-ink" stroke-width="2.5"/>
+<path d="M466 125L554 125" class="s-ink" stroke-width="2.5"/>
+<polyline points="540.9,118.7 554,125 540.9,131.3" class="s-ink" stroke-width="2.5"/>
+<path d="M640 191L640 264" class="s-green" stroke-width="2.5"/>
+<polyline points="646.3,250.9 640,264 633.7,250.9" class="s-green" stroke-width="2.5"/>
+<path d="M603.1 85.2Q515.6 -57 421.1 80.7" class="s-red" stroke-width="2.5"/>
+<polyline points="433.7,73.5 421.1,80.7 423.3,66.4" class="s-red" stroke-width="2.5"/>
+<text class="f-red" font-size="16"><tspan x="420" y="246">not yet</tspan></text>
+<polyline points="60,300 64,304.4 68,308.4 72,311.5 76,313.4 80,314 84,313.2 88,311 92,307.7 96,303.6 100,299.2 104,294.8 108,291 112,288.1 116,286.4 120,286.1 124,287.1 128,289.5 132,293 136,297.2 140,301.6 144,305.9 148,309.6 152,312.3 156,313.8 160,313.9 164,312.5 168,309.9 172,306.3 176,302 180,297.6 184,293.3 188,289.8 192,287.3 196,286.1 200,286.3 204,287.9 208,290.7 212,294.5 216,298.8 220,303.2 224,307.4 228,310.7 232,313 236,314 240,313.5 244,311.7 248,308.7 252,304.8 256,300.4 260,296 264,292 268,288.8 272,286.7 276,286 280,286.7 284,288.8 288,292 292,296 296,300.4" class="s-purple" stroke-width="2.5"/>
+</g>
+</svg>

@@ -1,0 +1,7 @@
+[
+  {"t": 0.3, "type": "key", "name": "o", "cmd": true},
+  {"t": 0.6, "type": "file-dialog", "paths": ["IMPORT_SRC/log.txt", "IMPORT_SRC/Groceries.md"]},
+  {"t": 1.0, "type": "key", "name": "s", "cmd": true, "shift": true},
+  {"t": 1.3, "type": "file-dialog", "path": "EXPORT_DIR/exported.md"},
+  {"t": 1.8, "type": "mark", "name": "end"}
+]

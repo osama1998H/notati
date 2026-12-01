@@ -1,0 +1,47 @@
+[package]
+name = "notati"
+version = "0.1.0"
+edition = "2024"
+description = "A fast, native markdown notes app for macOS, built with Rune"
+license = "MIT"
+repository = "https://github.com/osama1998H/notati"
+
+[features]
+hot = ["rune/hot"]
+# Headless CLI (--snap, --script, --tree) in release builds, for measuring speed and memory.
+tooling = ["rune/tooling"]
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c", features = ["native-file-dialog"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c", features = ["markdown", "mermaid", "math"] }
+
+# Cargo does not inherit [patch.crates-io] from dependencies; keep these on the same URL and rev as `rune`.
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "1f3a963069563315d5488fd8d3c26270d870f40c" }
+
+[profile.release]
+codegen-units = 16
+incremental = true
+
+# Keep the math sandbox interpreter compact, as Rune itself does.
+[profile.release.package.wasmi]
+opt-level = "z"
+
+[profile.rune-hot]
+inherits = "dev"
+debug = 0
+incremental = true
+
+[profile.rune-hot.package.png]
+opt-level = 3
+
+[profile.rune-hot.package.fdeflate]
+opt-level = 3

@@ -1,0 +1,7 @@
+[
+  {"t": 0.3, "type": "key", "name": "n", "cmd": true},
+  {"t": 0.6, "type": "type", "text": "Groceries"},
+  {"t": 1.4, "type": "type", "text": "\n\nmore"},
+  {"t": 2.2, "type": "type", "text": " and more"},
+  {"t": 3.0, "type": "mark", "name": "end"}
+]

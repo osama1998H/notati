@@ -1,0 +1,8 @@
+[
+  {"t": 0.3, "type": "key", "name": "n", "cmd": true, "shift": true},
+  {"t": 0.6, "type": "type", "text": "Ideas"},
+  {"t": 1.2, "type": "key", "name": "Enter"},
+  {"t": 1.6, "type": "key", "name": "n", "cmd": true},
+  {"t": 1.9, "type": "type", "text": "First idea"},
+  {"t": 3.0, "type": "mark", "name": "end"}
+]

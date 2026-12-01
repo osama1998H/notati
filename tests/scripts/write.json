@@ -1,0 +1,6 @@
+[
+  {"t": 0.3, "type": "key", "name": "n", "cmd": true},
+  {"t": 0.6, "type": "type", "text": "Shopping\n\nmilk and **bread**"},
+  {"t": 1.6, "type": "key", "name": "e", "cmd": true},
+  {"t": 2.0, "type": "mark", "name": "end"}
+]

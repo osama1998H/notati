@@ -1,0 +1,4 @@
+[
+  {"t": 0.3, "open_files": ["IMPORT_SRC/log.txt"]},
+  {"t": 1.0, "type": "mark", "name": "end"}
+]

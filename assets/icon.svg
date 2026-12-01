@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Notati: a serif N in ink, struck through by a highlighter, on a sheet of cool paper. -->
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6EBE8"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A3950"/>
+      <stop offset="1" stop-color="#172030"/>
+    </linearGradient>
+    <linearGradient id="marker" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F7E06A"/>
+      <stop offset="1" stop-color="#EEC82C"/>
+    </linearGradient>
+    <clipPath id="tile">
+      <rect x="100" y="100" width="824" height="824" rx="186"/>
+    </clipPath>
+  </defs>
+
+  <!-- Shadow, drawn as stacked soft tiles (works in every SVG renderer). -->
+  <g fill="#0B1220">
+    <rect x="104" y="122" width="816" height="816" rx="190" opacity="0.05"/>
+    <rect x="102" y="114" width="820" height="820" rx="188" opacity="0.06"/>
+    <rect x="100" y="106" width="824" height="824" rx="186" opacity="0.08"/>
+  </g>
+
+  <!-- The tile: macOS icon grid, 824 pt square. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#paper)"/>
+
+  <g clip-path="url(#tile)">
+    <!-- Faint ruling, as on a page. -->
+    <g stroke="#1F2A3A" stroke-opacity="0.07" stroke-width="5">
+      <line x1="100" y1="262" x2="924" y2="262"/>
+      <line x1="100" y1="782" x2="924" y2="782"/>
+    </g>
+
+    <!-- The highlighter: one flat felt-tip swipe with chisel-cut ends. -->
+    <path d="M 232 574 L 788 536 L 806 638 L 250 676 Z" fill="url(#marker)"
+          stroke="url(#marker)" stroke-width="14" stroke-linejoin="round"/>
+
+    <!-- A high-contrast serif N: fine stems, a heavy diagonal, bracketed serifs. -->
+    <g fill="url(#ink)">
+      <!-- left stem -->
+      <rect x="338" y="300" width="32" height="420"/>
+      <!-- right stem, from the top down to where the diagonal lands -->
+      <rect x="660" y="300" width="32" height="440"/>
+      <!-- heavy diagonal -->
+      <path d="M 330 300 L 432 300 L 692 740 L 604 740 Z"/>
+      <!-- top-left serif -->
+      <rect x="292" y="300" width="140" height="18"/>
+      <!-- bottom-left serif, bracketed -->
+      <path d="M 338 686 Q 336 712 290 718 L 290 736 L 418 736 L 418 718 Q 372 712 370 686 Z"/>
+      <!-- top-right serif, bracketed -->
+      <path d="M 660 334 Q 658 322 612 318 L 612 300 L 740 300 L 740 318 Q 694 322 692 334 Z"/>
+    </g>
+  </g>
+
+  <!-- A hairline edge so the tile holds on white backgrounds. -->
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185.5" fill="none" stroke="#0B1220" stroke-opacity="0.09"/>
+</svg>

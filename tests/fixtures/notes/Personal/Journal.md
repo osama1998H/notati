@@ -1,0 +1,3 @@
+# Journal
+
+A quiet morning.

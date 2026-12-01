@@ -1,0 +1,7 @@
+[
+  {"t": 0.3, "type": "double-click", "key": "pages/r1"},
+  {"t": 0.7, "type": "key", "name": "Down", "cmd": true},
+  {"t": 0.9, "type": "type", "text": " Edited in place."},
+  {"t": 2.0, "type": "key", "name": "Escape"},
+  {"t": 2.6, "type": "mark", "name": "end"}
+]

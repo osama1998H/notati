@@ -1,0 +1,4 @@
+Meeting notes, plain text.
+
+This file came from another app as a .txt and opens as plain prose. A long line like this one has to wrap inside the reading column instead of running off the right edge of the window, which is what plain text from other apps usually looks like.
+No markdown here: # stays a hash, *stars* stay stars.

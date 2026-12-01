@@ -1,0 +1,7 @@
+[
+  {"t": 0.3, "type": "click", "key": "mode-split"},
+  {"t": 0.8, "type": "drag", "key": "sidebar-handle", "dx": 90, "dy": 0, "dur": 0.4},
+  {"t": 1.6, "type": "drag", "key": "split-handle", "dx": -120, "dy": 0, "dur": 0.4},
+  {"t": 2.4, "type": "move", "key": "split-handle"},
+  {"t": 2.8, "type": "mark", "name": "end"}
+]

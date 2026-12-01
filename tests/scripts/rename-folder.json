@@ -1,0 +1,6 @@
+[
+  {"t": 0.4, "type": "double-click", "key": "folder:Personal"},
+  {"t": 0.8, "type": "type", "text": "Home"},
+  {"t": 1.4, "type": "key", "name": "Enter"},
+  {"t": 2.0, "type": "mark", "name": "end"}
+]

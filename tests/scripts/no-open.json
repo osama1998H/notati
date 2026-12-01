@@ -1,0 +1,6 @@
+[
+  {"t": 0.4, "type": "drag", "key": "pages/r1", "dx": 90, "dy": 0, "dur": 0.3},
+  {"t": 1.0, "type": "click", "key": "pages/r3"},
+  {"t": 1.4, "type": "click", "key": "pages/r1"},
+  {"t": 2.0, "type": "mark", "name": "end"}
+]

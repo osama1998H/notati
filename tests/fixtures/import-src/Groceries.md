@@ -1,0 +1,3 @@
+# Groceries (from elsewhere)
+
+- [ ] Coffee
